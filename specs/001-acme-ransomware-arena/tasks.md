@@ -71,20 +71,20 @@ Conforme `plan.md` (Web application / monólito modular):
 
 ### Identidade e autorização (base)
 
-- [ ] T019 Implementar hashing de senha com Argon2id (parâmetros alinhados à orientação atual) em `apps/api/src/modules/identity/password.ts`; nunca logar ou persistir senha em texto claro.
-- [ ] T020 Implementar serviço de sessão opaca server-side em `apps/api/src/modules/identity/session-service.ts`: cookie `HttpOnly`, `Secure`, `SameSite`, rotação após login, revogação no logout/desativação de conta.
-- [ ] T021 Implementar middleware de autenticação/autorização por papel (Administrador/Facilitador/Jogador) em `apps/api/src/modules/identity/auth-middleware.ts`, aplicando allowlist de campos por DTO conforme T011.
-- [ ] T022 Implementar validação de CSRF e CORS restrito à origem do app em `apps/api/src/modules/identity/csrf-cors.ts`.
-- [ ] T023 Implementar rate limiting de login por conta/origem, considerando equipes atrás do mesmo NAT (não bloquear a turma inteira por um colega), em `apps/api/src/modules/identity/rate-limit.ts`.
+- [X] T019 Implementar hashing de senha com Argon2id (parâmetros alinhados à orientação atual) em `apps/api/src/modules/identity/password.ts`; nunca logar ou persistir senha em texto claro.
+- [X] T020 Implementar serviço de sessão opaca server-side em `apps/api/src/modules/identity/session-service.ts`: cookie `HttpOnly`, `Secure`, `SameSite`, rotação após login, revogação no logout/desativação de conta.
+- [X] T021 Implementar middleware de autenticação/autorização por papel (Administrador/Facilitador/Jogador) em `apps/api/src/modules/identity/auth-middleware.ts`, aplicando allowlist de campos por DTO conforme T011.
+- [X] T022 Implementar validação de CSRF e CORS restrito à origem do app em `apps/api/src/modules/identity/csrf-cors.ts`.
+- [X] T023 Implementar rate limiting de login por conta/origem, considerando equipes atrás do mesmo NAT (não bloquear a turma inteira por um colega), em `apps/api/src/modules/identity/rate-limit.ts`.
 
 ### Motor de jogo (núcleo puro)
 
-- [ ] T024 Implementar o núcleo do motor determinístico em `apps/api/src/engine/engine.ts`: função pura que recebe `(state, command, gameTimeMs, authorizedContext)` e retorna `(newState, domainEvents[])`, sem dependência de Fastify, socket ou relógio real.
-- [ ] T025 [P] Implementar as transições de estado de ativo (`NORMAL → ALERT → ISOLATED_FW/NIC_DISABLED/ENCRYPTED`) em `apps/api/src/engine/asset-transitions.ts`, conforme a máquina de estados de `data-model.md`.
-- [ ] T026 [P] Implementar o agendador de janelas de alerta por rodada em `apps/api/src/engine/attack-schedule.ts`: ordem embaralhada persistida dos 9 PCs vulneráveis (exclui paciente zero), primeiro alerta em +45.000ms, intervalo de 75.000ms, um alerta simultâneo por equipe.
-- [ ] T027 [P] Implementar avaliação de condições terminais em `apps/api/src/engine/terminal-conditions.ts`: `WON_PROTECTION` (todos os ativos de negócio sobreviventes com marcador válido e ao menos uma criação pela equipe), `LOST_ERP` (ERP criptografado), `TIMEOUT` (1.200.000ms sem resultado prévio) — reavaliado após toda mutação e evento temporal.
+- [X] T024 Implementar o núcleo do motor determinístico em `apps/api/src/engine/engine.ts`: função pura que recebe `(state, command, gameTimeMs, authorizedContext)` e retorna `(newState, domainEvents[])`, sem dependência de Fastify, socket ou relógio real.
+- [X] T025 [P] Implementar as transições de estado de ativo (`NORMAL → ALERT → ISOLATED_FW/NIC_DISABLED/ENCRYPTED`) em `apps/api/src/engine/asset-transitions.ts`, conforme a máquina de estados de `data-model.md`.
+- [X] T026 [P] Implementar o agendador de janelas de alerta por rodada em `apps/api/src/engine/attack-schedule.ts`: ordem embaralhada persistida dos 9 PCs vulneráveis (exclui paciente zero), primeiro alerta em +45.000ms, intervalo de 75.000ms, um alerta simultâneo por equipe.
+- [X] T027 [P] Implementar avaliação de condições terminais em `apps/api/src/engine/terminal-conditions.ts`: `WON_PROTECTION` (todos os ativos de negócio sobreviventes com marcador válido e ao menos uma criação pela equipe), `LOST_ERP` (ERP criptografado), `TIMEOUT` (1.200.000ms sem resultado prévio) — reavaliado após toda mutação e evento temporal.
 - [ ] T028 Implementar scheduler de processo único em `apps/api/src/engine/scheduler.ts`: varredura de `scheduled_events` pendentes a cada ~200ms, avanço de deadlines também ao processar comandos, âncora monotônica com checkpoint a cada segundo e em toda transação de mutação.
-- [ ] T029 Implementar resolução de precedência temporal em `apps/api/src/engine/time-authority.ts`: evento com deadline `<= agora` vence o comando recebido no mesmo instante; timeout global antes de ações de jogador; deadline de criptografia antes de comando recebido no mesmo instante.
+- [X] T029 Implementar resolução de precedência temporal em `apps/api/src/engine/time-authority.ts`: evento com deadline `<= agora` vence o comando recebido no mesmo instante; timeout global antes de ações de jogador; deadline de criptografia antes de comando recebido no mesmo instante.
 
 ### Comando idempotente e transporte
 
@@ -110,11 +110,11 @@ Conforme `plan.md` (Web application / monólito modular):
 
 ### Tests for User Story 1
 
-- [ ] T036 [P] [US1] Teste de unidade do motor com relógio falso para transições de ativo (`NORMAL→ALERT→ISOLATED_FW`, `NORMAL→ALERT→NIC_DISABLED`, `NORMAL→ALERT→ENCRYPTED`) em `tests/unit/engine/asset-transitions.test.ts`.
-- [ ] T037 [P] [US1] Teste de unidade do motor para a condição de alerta final do ERP (dispara somente quando os 9 PCs não-paciente-zero estão `ENCRYPTED`; não dispara se ao menos um foi isolado/protegido) em `tests/unit/engine/erp-condition.test.ts`.
-- [ ] T038 [P] [US1] Teste de unidade do motor para vitória por proteção (todos os ativos de negócio sobreviventes com marcador válido, TI excluído, ao menos uma criação pela equipe) em `tests/unit/engine/protection-win.test.ts`.
-- [ ] T039 [P] [US1] Teste de unidade do motor para timeout aos 1.200.000ms preservando pontuação sem convertê-la em vitória/derrota em `tests/unit/engine/timeout.test.ts`.
-- [ ] T040 [P] [US1] Teste de unidade para precedência temporal (comando exatamente no deadline perde para a criptografia; timeout global antes de ação de jogador) em `tests/unit/engine/time-precedence.test.ts`.
+- [X] T036 [P] [US1] Teste de unidade do motor com relógio falso para transições de ativo (`NORMAL→ALERT→ISOLATED_FW`, `NORMAL→ALERT→NIC_DISABLED`, `NORMAL→ALERT→ENCRYPTED`) em `tests/unit/engine/asset-transitions.test.ts`.
+- [X] T037 [P] [US1] Teste de unidade do motor para a condição de alerta final do ERP (dispara somente quando os 9 PCs não-paciente-zero estão `ENCRYPTED`; não dispara se ao menos um foi isolado/protegido) em `tests/unit/engine/erp-condition.test.ts`.
+- [X] T038 [P] [US1] Teste de unidade do motor para vitória por proteção (todos os ativos de negócio sobreviventes com marcador válido, TI excluído, ao menos uma criação pela equipe) em `tests/unit/engine/protection-win.test.ts`.
+- [X] T039 [P] [US1] Teste de unidade do motor para timeout aos 1.200.000ms preservando pontuação sem convertê-la em vitória/derrota em `tests/unit/engine/timeout.test.ts`.
+- [X] T040 [P] [US1] Teste de unidade para precedência temporal (comando exatamente no deadline perde para a criptografia; timeout global antes de ação de jogador) em `tests/unit/engine/time-precedence.test.ts`.
 - [ ] T041 [P] [US1] Teste de integração de idempotência de comando (retry do mesmo `commandId`/payload retorna o recibo original sem novo efeito, mesmo após encerramento da rodada) em `tests/integration/commands/idempotency.test.ts`.
 - [ ] T042 [P] [US1] Teste de integração de concorrência (duas ações simultâneas no mesmo ativo; apenas a primeira confirmada vale) em `tests/integration/commands/concurrency.test.ts`.
 - [ ] T043 [P] [US1] Teste de integração de isolamento entre equipes e rodadas (nenhuma consulta cruza `run_id` diferente) em `tests/integration/authorization/run-isolation.test.ts`.
