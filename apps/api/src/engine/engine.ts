@@ -178,12 +178,14 @@ function maybeScheduleErpFinalAlert(acc: Accumulator, gameTimeMs: number): void 
   schedule(acc, 'ERP_FINAL_ALERT', gameTimeMs + acc.state.cadence.erpAlertDelayMs, erp.assetId);
 }
 
-/** Processa um evento agendado vencido. */
-function processScheduledEvent(
-  acc: Accumulator,
-  event: EngineScheduledEvent,
-  gameTimeMs: number,
-): void {
+/**
+ * Processa um evento agendado vencido.
+ *
+ * Usa `event.dueGameMs` (o instante do prazo), nunca o tempo de processamento:
+ * um evento tratado com atraso de polling ainda e datado no seu deadline real,
+ * para que a expiracao nao "ganhe" nem "perca" tempo (research.md secao 9).
+ */
+function processScheduledEvent(acc: Accumulator, event: EngineScheduledEvent): void {
   const windowMs = acc.state.cadence.containmentWindowMs;
 
   switch (event.kind) {
@@ -275,7 +277,7 @@ export function advanceTime(state: EngineRunState, gameTimeMs: number): EngineOu
     const due = dueEvents(acc.state.scheduled, gameTimeMs);
     if (due.length === 0) break;
     const next = due[0] as EngineScheduledEvent;
-    processScheduledEvent(acc, next, gameTimeMs);
+    processScheduledEvent(acc, next);
     reevaluateTerminal(acc, Math.min(next.dueGameMs, gameTimeMs));
   }
 

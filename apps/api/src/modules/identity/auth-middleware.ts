@@ -28,11 +28,17 @@ export const forbidden = (): HttpError =>
 export const notFound = (): HttpError =>
   new HttpError(404, 'NOT_FOUND', 'Recurso indisponivel.');
 
-const ROLE_RANK: Record<UserRole, number> = { PLAYER: 0, FACILITATOR: 1, ADMIN: 2 };
+const ROLE_RANK: Readonly<Record<UserRole, number>> = Object.freeze({
+  PLAYER: 0,
+  FACILITATOR: 1,
+  ADMIN: 2,
+});
 
 /** True se `role` atende ao minimo exigido. ADMIN >= FACILITATOR >= PLAYER. */
 export function roleAtLeast(role: UserRole, minimum: UserRole): boolean {
-  return ROLE_RANK[role] >= ROLE_RANK[minimum];
+  const actual = ROLE_RANK[role] ?? -1;
+  const required = ROLE_RANK[minimum] ?? Number.MAX_SAFE_INTEGER;
+  return actual >= required;
 }
 
 export interface RequestLike {

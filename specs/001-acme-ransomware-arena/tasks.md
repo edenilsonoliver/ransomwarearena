@@ -90,7 +90,7 @@ Conforme `plan.md` (Web application / monólito modular):
 
 - [X] T030 Implementar validação e persistência de `command_receipts` (idempotência por `commandId` + hash de payload) em `apps/api/src/modules/matches/command-idempotency.ts`, incluindo rejeição de reuso de `commandId` com corpo diferente.
 - [X] T031 Implementar publicação de `domain_events` dentro da mesma transação do comando/pontuação, com broadcast via WebSocket somente após commit, em `apps/api/src/modules/realtime/event-publisher.ts`.
-- [ ] T032 Implementar canal WebSocket autenticado (`GET /ws`) com revalidação de vínculo run/match a cada inscrição de canal em `apps/api/src/modules/realtime/ws-gateway.ts`.
+- [X] T032 Implementar canal WebSocket autenticado (`GET /ws`) com revalidação de vínculo run/match a cada inscrição de canal em `apps/api/src/modules/realtime/ws-gateway.ts`.
 - [X] T033 Implementar endpoint de snapshot com replay de eventos retidos (`GET /runs/:runId/snapshot`) em `apps/api/src/modules/realtime/snapshot-service.ts`, conforme `contracts/realtime-events.md`.
 
 ### Frontend (fundação)
@@ -133,8 +133,8 @@ Conforme `plan.md` (Web application / monólito modular):
 - [X] T053 [US1] Implementar recomputação de condições terminais após cada mutação/evento temporal (aciona `WON_PROTECTION`, `LOST_ERP`, `TIMEOUT`) e congelamento de pontuação/eventos futuros ao atingir uma delas em `apps/api/src/modules/matches/terminal-resolver.ts` (depende de T027, T028).
 - [X] T054 [US1] Implementar projeção de pontuação (`score_events` → `match_teams.score`) com chaves de deduplicação (`run:asset:containment`, `run:protection-win`) em `apps/api/src/modules/matches/scoring-projection.ts` (depende de T016).
 - [X] T055 [US1] Implementar recuperação pós-falha (restaurar sessão como pausada no último tempo de jogo persistido consistente, sem descontar indisponibilidade do prazo de 15s) em `apps/api/src/modules/matches/recovery-service.ts` (depende de T028, T017).
-- [ ] T056 [US1] Implementar rotas HTTP `POST /matches`, `GET /matches`, `GET /matches/:id`, `POST /matches/:id/ready`, `POST /matches/:id/start`, `POST /matches/:id/pause`, `POST /matches/:id/resume`, `POST /matches/:id/cancel` em `apps/api/src/modules/matches/match-routes.ts` (depende de T046, T047).
-- [ ] T057 [US1] Implementar rotas HTTP `GET /runs/:runId/snapshot`, `GET /runs/:runId/assets/:assetId`, `GET /runs/:runId/assets/:assetId/files`, `POST /runs/:runId/commands` em `apps/api/src/modules/workstations/run-routes.ts` (depende de T050, T051, T052, T033).
+- [X] T056 [US1] Implementar rotas HTTP `POST /matches`, `GET /matches`, `GET /matches/:id`, `POST /matches/:id/ready`, `POST /matches/:id/start`, `POST /matches/:id/pause`, `POST /matches/:id/resume`, `POST /matches/:id/cancel` em `apps/api/src/modules/matches/match-routes.ts` (depende de T046, T047).
+- [X] T057 [US1] Implementar rotas HTTP `GET /runs/:runId/snapshot`, `GET /runs/:runId/assets/:assetId`, `GET /runs/:runId/assets/:assetId/files`, `POST /runs/:runId/commands` em `apps/api/src/modules/workstations/run-routes.ts` (depende de T050, T051, T052, T033).
 - [ ] T058 [P] [US1] Implementar UI do mapa do escritório com os 13 ativos clicáveis, popover de inspeção (hostname, IP, usuário fictício, situação) em `apps/web/src/features/map/OfficeMap.tsx` (FR-016, FR-018).
 - [ ] T059 [P] [US1] Implementar UI de desktop de ativo (barra de identidade, atalhos "Placa de rede"/"Arquivos"/"Criar arquivo", faixa "Console local — rede isolada" quando aplicável) em `apps/web/src/features/workstation/DesktopWindow.tsx`.
 - [ ] T060 [P] [US1] Implementar UI da tela de resgate para ativo criptografado (somente botão fechar, sem ações internas) em `apps/web/src/features/workstation/RansomScreen.tsx`.

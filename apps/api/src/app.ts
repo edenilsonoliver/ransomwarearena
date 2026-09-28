@@ -1,0 +1,100 @@
+/**
+ * Montagem da aplicacao Fastify.
+ *
+ * Ordem importa:
+ *   1. cookies (a sessao e opaca em cookie HttpOnly);
+ *   2. CORS restrito + CSRF em toda mutacao;
+ *   3. rotas de identidade, sessao e rodada;
+ *   4. gateway de WebSocket (somente saida de eventos confirmados);
+ *   5. scheduler de instancia unica.
+ */
+import cookie from '@fastify/cookie';
+import websocket from '@fastify/websocket';
+import Fastify, { type FastifyInstance } from 'fastify';
+import type { DatabaseHandle } from './db/connection.js';
+import { GameScheduler } from './engine/scheduler.js';
+import { registerAuthRoutes } from './modules/identity/auth-routes.js';
+import { HttpError } from './modules/identity/auth-middleware.js';
+import { assertCsrf, corsHeaders } from './modules/identity/csrf-cors.js';
+import { SessionService } from './modules/identity/session-service.js';
+import { ClockService } from './modules/matches/clock-service.js';
+import { CommandDispatcher } from './modules/matches/command-dispatcher.js';
+import { registerMatchRoutes } from './modules/matches/match-routes.js';
+import { RecoveryService } from './modules/matches/recovery-service.js';
+import { EventPublisher } from './modules/realtime/event-publisher.js';
+import { registerWebSocketGateway } from './modules/realtime/ws-gateway.js';
+import { registerRunRoutes } from './modules/workstations/run-routes.js';
+
+export interface BuiltApp {
+  app: FastifyInstance;
+  publisher: EventPublisher;
+  scheduler: GameScheduler;
+}
+
+/** Rotas isentas do token CSRF (ainda nao existe sessao). */
+const CSRF_EXEMPT = new Set(['/api/auth/login']);
+
+export async function buildApp(handle: DatabaseHandle): Promise<BuiltApp> {
+  const app = Fastify({
+    logger: { level: process.env.ACME_LOG_LEVEL ?? 'info' },
+    // Nao registrar o corpo das requisicoes: senhas nunca vao para o log.
+    disableRequestLogging: true,
+  });
+
+  await app.register(cookie, {});
+  await app.register(websocket, {});
+
+  const sessions = new SessionService(handle);
+  const publisher = new EventPublisher();
+  const clock = new ClockService(handle);
+  const dispatcher = new CommandDispatcher(handle, publisher);
+
+  // CORS restrito + CSRF de mutacao.
+  app.addHook('onRequest', async (request, reply) => {
+    for (const [key, value] of Object.entries(corsHeaders(request.headers.origin))) {
+      reply.header(key, value);
+    }
+    if (request.method === 'OPTIONS') return reply.code(204).send();
+    if (request.url.startsWith('/ws')) return;
+    assertCsrf(
+      {
+        headers: request.headers as Record<string, string | string[] | undefined>,
+        cookies: request.cookies,
+      },
+      request.method,
+      !CSRF_EXEMPT.has(request.url.split('?')[0] ?? request.url),
+    );
+  });
+
+  // Erros nunca incluem stack trace nem dado de gabarito (rest-api.md).
+  app.setErrorHandler((error, _request, reply) => {
+    if (error instanceof HttpError) {
+      return reply.code(error.statusCode).send({ code: error.code, message: error.message });
+    }
+    if ((error as { validation?: unknown }).validation) {
+      return reply.code(400).send({ code: 'INVALID_INPUT', message: 'Entrada invalida.' });
+    }
+    app.log.error({ err: error.message }, 'erro nao tratado');
+    return reply.code(500).send({ code: 'INTERNAL_ERROR', message: 'Erro interno.' });
+  });
+
+  registerAuthRoutes(app, { handle, sessions });
+  registerMatchRoutes(app, { handle, sessions, publisher });
+  registerRunRoutes(app, { handle, sessions, publisher });
+  registerWebSocketGateway(app, { handle, sessions, publisher });
+
+  app.get('/api/health', async () => ({ status: 'ok' }));
+
+  const scheduler = new GameScheduler({
+    handle,
+    clock,
+    advanceRun: (runId, matchId) => {
+      dispatcher.advanceRun(runId, matchId);
+    },
+  });
+
+  // Recuperacao pos-falha: sessoes interrompidas voltam PAUSADAS (FR-068).
+  new RecoveryService(handle).recoverInterruptedMatches();
+
+  return { app, publisher, scheduler };
+}
