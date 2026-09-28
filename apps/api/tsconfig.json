@@ -1,0 +1,14 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "dist",
+    "composite": true,
+    "types": ["node"],
+    "paths": {
+      "@acme/contracts": ["../../packages/contracts/src/index.ts"]
+    }
+  },
+  "references": [{ "path": "../../packages/contracts" }],
+  "include": ["src/**/*.ts"]
+}

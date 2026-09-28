@@ -1,0 +1,36 @@
+{
+  "name": "acme-ransomware-arena",
+  "private": true,
+  "version": "0.1.0",
+  "description": "ACME Ransomware Arena - exercicio de treinamento em resposta a incidentes",
+  "workspaces": [
+    "packages/contracts",
+    "apps/api",
+    "apps/web"
+  ],
+  "scripts": {
+    "build": "npm run build --workspace=@acme/contracts && npm run build --workspace=@acme/api && npm run build --workspace=@acme/web",
+    "typecheck": "tsc -b packages/contracts apps/api",
+    "test": "vitest run --config vitest.config.ts",
+    "test:watch": "vitest --config vitest.config.ts",
+    "test:e2e": "playwright test",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "migrate": "node --experimental-strip-types apps/api/src/db/migrate-cli.ts",
+    "dev:api": "npm run dev --workspace=@acme/api",
+    "dev:web": "npm run dev --workspace=@acme/web"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.49.1",
+    "@types/node": "22.10.5",
+    "@typescript-eslint/eslint-plugin": "8.19.1",
+    "@typescript-eslint/parser": "8.19.1",
+    "eslint": "9.17.0",
+    "prettier": "3.4.2",
+    "typescript": "5.7.3",
+    "vitest": "2.1.8"
+  },
+  "engines": {
+    "node": ">=20.11.0"
+  }
+}

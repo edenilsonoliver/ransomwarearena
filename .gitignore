@@ -1,1 +1,25 @@
 .claude/
+node_modules/
+dist/
+build/
+coverage/
+*.log
+.env
+.env.*
+!.env.example
+
+# SQLite (banco de desenvolvimento e artefatos WAL)
+*.sqlite
+*.sqlite3
+*.db
+*.sqlite-wal
+*.sqlite-shm
+data/
+.instance-lock
+
+# Ferramentas
+.vite/
+playwright-report/
+test-results/
+*.tsbuildinfo
+.DS_Store

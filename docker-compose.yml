@@ -1,0 +1,20 @@
+services:
+  arena:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - '3000:3000'
+    environment:
+      NODE_ENV: production
+      PORT: '3000'
+      ACME_DB_PATH: /data/arena.sqlite
+      ACME_WEB_DIST: /app/apps/web/dist
+      ACME_COOKIE_SECURE: 'true'
+    volumes:
+      # Volume local persistente — nunca filesystem de rede (SQLite/WAL).
+      - arena-data:/data
+    restart: unless-stopped
+
+volumes:
+  arena-data:

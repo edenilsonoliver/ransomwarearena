@@ -34,13 +34,13 @@ Conforme `plan.md` (Web application / monólito modular):
 
 **Purpose**: Inicialização do repositório e ferramentas base.
 
-- [ ] T001 Criar estrutura de monorepo conforme `plan.md`: diretórios `apps/web/src`, `apps/api/src/{modules,engine,scenarios}`, `packages/contracts/src`, `db/migrations`, `tests/{unit,integration,e2e}`, `docs/`.
-- [ ] T002 Inicializar projeto raiz com TypeScript em modo `strict` (tsconfig base compartilhado) e workspaces (npm/pnpm) ligando `apps/web`, `apps/api`, `packages/contracts`.
-- [ ] T003 [P] Inicializar `apps/api` com Fastify, `@fastify/websocket`, `better-sqlite3`, biblioteca Argon2id mantida, e lockfile com versões fixadas (sem tags `latest`) em `apps/api/package.json`.
-- [ ] T004 [P] Inicializar `apps/web` com React + Vite em `apps/web/package.json`, configurado para consumir tipos de `packages/contracts`.
-- [ ] T005 [P] Configurar Vitest (`apps/api`, `packages/contracts`) e Playwright (`tests/e2e`) como dependências de desenvolvimento e scripts de execução.
-- [ ] T006 [P] Configurar linting/formatting (ESLint + Prettier em modo TypeScript strict) compartilhado entre `apps/web`, `apps/api`, `packages/contracts`.
-- [ ] T007 Criar `Dockerfile` de serviço único e `docker-compose` (ou equivalente) com volume persistente para o arquivo SQLite, garantindo mesma arquitetura de build/runtime para os componentes nativos (`better-sqlite3`, Argon2) — arquivo em `Dockerfile` e `docker-compose.yml` na raiz.
+- [X] T001 Criar estrutura de monorepo conforme `plan.md`: diretórios `apps/web/src`, `apps/api/src/{modules,engine,scenarios}`, `packages/contracts/src`, `db/migrations`, `tests/{unit,integration,e2e}`, `docs/`.
+- [X] T002 Inicializar projeto raiz com TypeScript em modo `strict` (tsconfig base compartilhado) e workspaces (npm/pnpm) ligando `apps/web`, `apps/api`, `packages/contracts`.
+- [X] T003 [P] Inicializar `apps/api` com Fastify, `@fastify/websocket`, `better-sqlite3`, biblioteca Argon2id mantida, e lockfile com versões fixadas (sem tags `latest`) em `apps/api/package.json`.
+- [X] T004 [P] Inicializar `apps/web` com React + Vite em `apps/web/package.json`, configurado para consumir tipos de `packages/contracts`.
+- [X] T005 [P] Configurar Vitest (`apps/api`, `packages/contracts`) e Playwright (`tests/e2e`) como dependências de desenvolvimento e scripts de execução.
+- [X] T006 [P] Configurar linting/formatting (ESLint + Prettier em modo TypeScript strict) compartilhado entre `apps/web`, `apps/api`, `packages/contracts`.
+- [X] T007 Criar `Dockerfile` de serviço único e `docker-compose` (ou equivalente) com volume persistente para o arquivo SQLite, garantindo mesma arquitetura de build/runtime para os componentes nativos (`better-sqlite3`, Argon2) — arquivo em `Dockerfile` e `docker-compose.yml` na raiz.
 
 **Checkpoint**: Repositório inicializado, dependências instaláveis, containers buildáveis.
 
