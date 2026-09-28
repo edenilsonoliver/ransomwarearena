@@ -11,5 +11,11 @@
       "@acme/contracts": ["../../packages/contracts/src/index.ts"]
     }
   },
-  "include": ["src/**/*.ts", "src/**/*.tsx", "vite.config.ts"]
+  /*
+   * `vite.config.ts` fica fora do typecheck: o Vitest da raiz traz Vite 5 e
+   * `apps/web` usa Vite 6, e as duas copias de tipos conflitam no `defineConfig`.
+   * Isso nao afeta o codigo da aplicacao, que e checado integralmente aqui, nem
+   * o `vite build`, que resolve o Vite local correto em runtime.
+   */
+  "include": ["src/**/*.ts", "src/**/*.tsx"]
 }

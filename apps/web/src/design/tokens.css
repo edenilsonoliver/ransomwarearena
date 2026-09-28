@@ -1,0 +1,140 @@
+/**
+ * Tokens de design (T035) — paleta da secao 13.1 do documento fonte.
+ * Nunca depender somente de cor: todo estado tem rotulo textual equivalente.
+ */
+:root {
+  --acme-bg: #151827;
+  --acme-panel: #242b40;
+  --acme-furniture: #69738c;
+  --acme-text: #f1f5ff;
+  --acme-interactive: #59dce8;
+  --acme-success: #79df96;
+  --acme-alert: #ffd166;
+  --acme-danger: #ff737d;
+
+  --acme-radius: 4px;
+  --acme-gap: 12px;
+  --acme-tile: 32px;
+  /* Alvo minimo de toque 44x44 (FR-062). */
+  --acme-touch-target: 44px;
+
+  --acme-font-ui: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --acme-font-pixel: 'Courier New', ui-monospace, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--acme-bg);
+  color: var(--acme-text);
+  font-family: var(--acme-font-ui);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--acme-font-pixel);
+  letter-spacing: 0.04em;
+}
+
+button {
+  min-height: var(--acme-touch-target);
+  min-width: var(--acme-touch-target);
+  padding: 8px 14px;
+  background: var(--acme-panel);
+  color: var(--acme-text);
+  border: 2px solid var(--acme-furniture);
+  border-radius: var(--acme-radius);
+  font-family: var(--acme-font-ui);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+  border-color: var(--acme-interactive);
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Foco sempre visivel — navegacao completa por teclado (FR-059). */
+:focus-visible {
+  outline: 3px solid var(--acme-interactive);
+  outline-offset: 2px;
+}
+
+input,
+select {
+  min-height: var(--acme-touch-target);
+  padding: 8px 10px;
+  background: var(--acme-bg);
+  color: var(--acme-text);
+  border: 2px solid var(--acme-furniture);
+  border-radius: var(--acme-radius);
+  font-size: 14px;
+}
+
+.acme-panel {
+  background: var(--acme-panel);
+  border: 2px solid var(--acme-furniture);
+  border-radius: var(--acme-radius);
+  padding: var(--acme-gap);
+}
+
+/* Estados de ativo: cor + rotulo textual, nunca cor isolada. */
+.acme-state-normal {
+  border-color: var(--acme-furniture);
+}
+.acme-state-alert {
+  border-color: var(--acme-alert);
+  animation: acme-pulse 1s ease-in-out infinite;
+}
+.acme-state-encrypted {
+  border-color: var(--acme-danger);
+  background: #3a1d24;
+}
+.acme-state-isolated {
+  border-color: var(--acme-success);
+}
+
+@keyframes acme-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 var(--acme-alert);
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgba(255, 209, 102, 0.45);
+  }
+}
+
+/*
+ * Reducao de movimento (FR-060): a pulsacao e substituida por contorno fixo,
+ * preservando o mesmo significado e o mesmo tempo de reacao.
+ */
+@media (prefers-reduced-motion: reduce) {
+  .acme-state-alert {
+    animation: none;
+    outline: 3px solid var(--acme-alert);
+  }
+}
+
+:root[data-reduced-motion='true'] .acme-state-alert {
+  animation: none;
+  outline: 3px solid var(--acme-alert);
+}
+
+.acme-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

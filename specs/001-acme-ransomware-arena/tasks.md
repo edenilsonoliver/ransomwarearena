@@ -95,8 +95,8 @@ Conforme `plan.md` (Web application / monólito modular):
 
 ### Frontend (fundação)
 
-- [ ] T034 [P] Configurar cliente HTTP/WebSocket tipado em `apps/web/src/services/api-client.ts`, consumindo os tipos de `packages/contracts`.
-- [ ] T035 [P] Implementar shell de aplicação (roteamento entre lobby, mapa, admin) e tokens de design base (cores da seção 13.1 do documento fonte) em `apps/web/src/design/tokens.css` e `apps/web/src/app/AppShell.tsx`.
+- [X] T034 [P] Configurar cliente HTTP/WebSocket tipado em `apps/web/src/services/api-client.ts`, consumindo os tipos de `packages/contracts`.
+- [X] T035 [P] Implementar shell de aplicação (roteamento entre lobby, mapa, admin) e tokens de design base (cores da seção 13.1 do documento fonte) em `apps/web/src/design/tokens.css` e `apps/web/src/app/AppShell.tsx`.
 
 **Checkpoint**: Fundação pronta — autenticação, motor puro, persistência, transporte idempotente e shell de frontend funcionam de forma isolada e testável. As user stories podem começar.
 
@@ -118,7 +118,7 @@ Conforme `plan.md` (Web application / monólito modular):
 - [X] T041 [P] [US1] Teste de integração de idempotência de comando (retry do mesmo `commandId`/payload retorna o recibo original sem novo efeito, mesmo após encerramento da rodada) em `tests/integration/commands/idempotency.test.ts`.
 - [X] T042 [P] [US1] Teste de integração de concorrência (duas ações simultâneas no mesmo ativo; apenas a primeira confirmada vale) em `tests/integration/commands/concurrency.test.ts`.
 - [X] T043 [P] [US1] Teste de integração de isolamento entre equipes e rodadas (nenhuma consulta cruza `run_id` diferente) em `tests/integration/authorization/run-isolation.test.ts`.
-- [ ] T044 [P] [US1] Teste E2E Playwright com dois contextos de navegador na mesma equipe e um em equipe diferente, cobrindo início de sessão, contenção por firewall, contenção por NIC, perda de um host, vitória por proteção e continuidade independente da outra equipe (Cenários 1–5, 7 de `quickstart.md`) em `tests/e2e/round-lifecycle.spec.ts`.
+- [X] T044 [P] [US1] Teste E2E Playwright com dois contextos de navegador na mesma equipe e um em equipe diferente, cobrindo início de sessão, contenção por firewall, contenção por NIC, perda de um host, vitória por proteção e continuidade independente da outra equipe (Cenários 1–5, 7 de `quickstart.md`) em `tests/e2e/round-lifecycle.spec.ts`.
 
 ### Implementation for User Story 1
 
@@ -135,15 +135,15 @@ Conforme `plan.md` (Web application / monólito modular):
 - [X] T055 [US1] Implementar recuperação pós-falha (restaurar sessão como pausada no último tempo de jogo persistido consistente, sem descontar indisponibilidade do prazo de 15s) em `apps/api/src/modules/matches/recovery-service.ts` (depende de T028, T017).
 - [X] T056 [US1] Implementar rotas HTTP `POST /matches`, `GET /matches`, `GET /matches/:id`, `POST /matches/:id/ready`, `POST /matches/:id/start`, `POST /matches/:id/pause`, `POST /matches/:id/resume`, `POST /matches/:id/cancel` em `apps/api/src/modules/matches/match-routes.ts` (depende de T046, T047).
 - [X] T057 [US1] Implementar rotas HTTP `GET /runs/:runId/snapshot`, `GET /runs/:runId/assets/:assetId`, `GET /runs/:runId/assets/:assetId/files`, `POST /runs/:runId/commands` em `apps/api/src/modules/workstations/run-routes.ts` (depende de T050, T051, T052, T033).
-- [ ] T058 [P] [US1] Implementar UI do mapa do escritório com os 13 ativos clicáveis, popover de inspeção (hostname, IP, usuário fictício, situação) em `apps/web/src/features/map/OfficeMap.tsx` (FR-016, FR-018).
-- [ ] T059 [P] [US1] Implementar UI de desktop de ativo (barra de identidade, atalhos "Placa de rede"/"Arquivos"/"Criar arquivo", faixa "Console local — rede isolada" quando aplicável) em `apps/web/src/features/workstation/DesktopWindow.tsx`.
-- [ ] T060 [P] [US1] Implementar UI da tela de resgate para ativo criptografado (somente botão fechar, sem ações internas) em `apps/web/src/features/workstation/RansomScreen.tsx`.
-- [ ] T061 [P] [US1] Implementar UI do console de firewall (formulário "Nova regra": alvo, ação fixa `BLOCK`, direção fixa, botão "Criar e ativar regra", tabela de regras ativas) em `apps/web/src/features/firewall/FirewallConsole.tsx`.
-- [ ] T062 [P] [US1] Implementar UI de placa de rede (adaptador fictício, botão "Desativar placa" habilitado somente em `ALERT`) em `apps/web/src/features/workstation/NetworkAdapterPanel.tsx`.
-- [ ] T063 [P] [US1] Implementar UI de criação de arquivo virtual (campo de nome, caminho somente leitura `C:\`, feedback "Arquivo criado" sem indicar se é a solução) em `apps/web/src/features/workstation/CreateFileForm.tsx`.
-- [ ] T064 [US1] Implementar HUD persistente (equipe, tempo restante, pontos, colegas conectados, alertas, quantidades salvas/perdidas) sincronizado via `CLOCK_SYNC`/`SCORE_CHANGED`/`PRESENCE_CHANGED` em `apps/web/src/features/hud/GameHud.tsx` (depende de T034).
-- [ ] T065 [US1] Implementar cliente de reconexão (snapshot + replay de eventos, estado "Reconectando", deduplicação por `eventId`/`sequence`) em `apps/web/src/services/realtime-client.ts` (depende de T033, T034).
-- [ ] T066 [US1] Implementar tela de leaderboard em tempo real (nome, pontos, estado geral, sem gabarito) em `apps/web/src/features/results/Leaderboard.tsx` (depende de T054).
+- [X] T058 [P] [US1] Implementar UI do mapa do escritório com os 13 ativos clicáveis, popover de inspeção (hostname, IP, usuário fictício, situação) em `apps/web/src/features/map/OfficeMap.tsx` (FR-016, FR-018).
+- [X] T059 [P] [US1] Implementar UI de desktop de ativo (barra de identidade, atalhos "Placa de rede"/"Arquivos"/"Criar arquivo", faixa "Console local — rede isolada" quando aplicável) em `apps/web/src/features/workstation/DesktopWindow.tsx`.
+- [X] T060 [P] [US1] Implementar UI da tela de resgate para ativo criptografado (somente botão fechar, sem ações internas) em `apps/web/src/features/workstation/RansomScreen.tsx`.
+- [X] T061 [P] [US1] Implementar UI do console de firewall (formulário "Nova regra": alvo, ação fixa `BLOCK`, direção fixa, botão "Criar e ativar regra", tabela de regras ativas) em `apps/web/src/features/firewall/FirewallConsole.tsx`.
+- [X] T062 [P] [US1] Implementar UI de placa de rede (adaptador fictício, botão "Desativar placa" habilitado somente em `ALERT`) em `apps/web/src/features/workstation/NetworkAdapterPanel.tsx`.
+- [X] T063 [P] [US1] Implementar UI de criação de arquivo virtual (campo de nome, caminho somente leitura `C:\`, feedback "Arquivo criado" sem indicar se é a solução) em `apps/web/src/features/workstation/CreateFileForm.tsx`.
+- [X] T064 [US1] Implementar HUD persistente (equipe, tempo restante, pontos, colegas conectados, alertas, quantidades salvas/perdidas) sincronizado via `CLOCK_SYNC`/`SCORE_CHANGED`/`PRESENCE_CHANGED` em `apps/web/src/features/hud/GameHud.tsx` (depende de T034).
+- [X] T065 [US1] Implementar cliente de reconexão (snapshot + replay de eventos, estado "Reconectando", deduplicação por `eventId`/`sequence`) em `apps/web/src/services/realtime-client.ts` (depende de T033, T034).
+- [X] T066 [US1] Implementar tela de leaderboard em tempo real (nome, pontos, estado geral, sem gabarito) em `apps/web/src/features/results/Leaderboard.tsx` (depende de T054).
 
 **Checkpoint**: User Story 1 completa e testável de forma independente — uma sessão pode ser criada, jogada e concluída de ponta a ponta.
 

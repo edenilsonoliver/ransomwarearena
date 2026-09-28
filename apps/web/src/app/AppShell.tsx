@@ -1,0 +1,353 @@
+/**
+ * Shell da aplicacao (T035): login, lobby e a tela de jogo.
+ *
+ * O cliente NUNCA decide resultado, tempo ou pontuacao (FR-063): todo estado vem
+ * do snapshot e dos eventos confirmados pelo servidor. Nenhuma mutacao e
+ * confirmada de forma otimista.
+ */
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type {
+  AnyDomainEvent,
+  AuthenticatedIdentity,
+  LeaderboardRow,
+  PublicVirtualFile,
+  RunSnapshot,
+} from '@acme/contracts';
+import { apiClient, newCommandId } from '../services/api-client.js';
+import { RealtimeClient, type ConnectionState } from '../services/realtime-client.js';
+import { OfficeMap } from '../features/map/OfficeMap.js';
+import { DesktopWindow } from '../features/workstation/DesktopWindow.js';
+import { FirewallConsole } from '../features/firewall/FirewallConsole.js';
+import { GameHud } from '../features/hud/GameHud.js';
+import { Leaderboard } from '../features/results/Leaderboard.js';
+
+type Screen = 'login' | 'lobby' | 'game';
+
+export function AppShell(): JSX.Element {
+  const [screen, setScreen] = useState<Screen>('login');
+  const [identity, setIdentity] = useState<AuthenticatedIdentity | null>(null);
+  const [snapshot, setSnapshot] = useState<RunSnapshot | null>(null);
+  const [connection, setConnection] = useState<ConnectionState>('closed');
+  const [syncedGameTimeMs, setSyncedGameTimeMs] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const [selectedAssetId, setSelectedAssetId] = useState<string | null>(null);
+  const [files, setFiles] = useState<PublicVirtualFile[]>([]);
+  const [leaderboard, setLeaderboard] = useState<LeaderboardRow[]>([]);
+  const [allFinished, setAllFinished] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const clientRef = useRef<RealtimeClient | null>(null);
+
+  // Sessao existente (ex.: apos recarregar a pagina).
+  useEffect(() => {
+    apiClient
+      .me()
+      .then((me) => {
+        setIdentity(me);
+        setScreen(me.authorizedRunIds.length > 0 ? 'game' : 'lobby');
+      })
+      .catch(() => setScreen('login'));
+  }, []);
+
+  const runId = identity?.authorizedRunIds[0] ?? null;
+
+  /** Recarrega o snapshot autorizado — unica fonte de verdade do estado. */
+  const refreshSnapshot = useCallback(async () => {
+    if (!runId) return;
+    const fresh = await apiClient.snapshot(runId);
+    setSnapshot(fresh);
+    setSyncedGameTimeMs(fresh.gameTimeMs);
+    setPaused(fresh.matchStatus === 'PAUSED');
+  }, [runId]);
+
+  const handleEvent = useCallback(
+    (event: AnyDomainEvent) => {
+      switch (event.type) {
+        case 'CLOCK_SYNC': {
+          const payload = event.payload as { gameTimeMs: number; matchPaused: boolean };
+          setSyncedGameTimeMs(payload.gameTimeMs);
+          setPaused(payload.matchPaused);
+          return;
+        }
+        case 'RUN_ENDED': {
+          const payload = event.payload as { status: string; lostAssetsCount: number };
+          setNotice(
+            payload.status === 'WON_PROTECTION'
+              ? `Vitoria por protecao. Ativos perdidos: ${payload.lostAssetsCount}.`
+              : payload.status === 'LOST_ERP'
+                ? 'Derrota: o servidor ERP foi criptografado.'
+                : 'Rodada encerrada por tempo.',
+          );
+          void refreshSnapshot();
+          return;
+        }
+        default:
+          // Todo outro evento de estado leva a uma releitura autorizada, em vez
+          // de uma aplicacao local especulativa.
+          void refreshSnapshot();
+      }
+    },
+    [refreshSnapshot],
+  );
+
+  // Conexao de tempo real com reconexao e deduplicacao.
+  useEffect(() => {
+    if (screen !== 'game' || !runId) return;
+    const client = new RealtimeClient(runId, {
+      onSnapshot: (s) => {
+        setSnapshot(s);
+        setSyncedGameTimeMs(s.gameTimeMs);
+        setPaused(s.matchStatus === 'PAUSED');
+      },
+      onEvent: handleEvent,
+      onConnectionState: setConnection,
+    });
+    clientRef.current = client;
+    void client.connect();
+    return () => {
+      client.close();
+      clientRef.current = null;
+    };
+  }, [screen, runId, handleEvent]);
+
+  // Placar da sessao.
+  useEffect(() => {
+    if (!snapshot) return;
+    apiClient
+      .leaderboard(snapshot.matchId)
+      .then((board) => {
+        setLeaderboard(board.rows);
+        setAllFinished(board.allRunsFinished);
+      })
+      .catch(() => undefined);
+  }, [snapshot?.matchId, snapshot?.score, snapshot?.status]);
+
+  const selectedAsset = useMemo(
+    () => snapshot?.assets.find((a) => a.assetId === selectedAssetId) ?? null,
+    [snapshot, selectedAssetId],
+  );
+
+  // Arquivos do ativo aberto (nao disponivel se criptografado).
+  useEffect(() => {
+    if (!runId || !selectedAsset || selectedAsset.condition === 'ENCRYPTED') {
+      setFiles([]);
+      return;
+    }
+    apiClient
+      .assetFiles(runId, selectedAsset.assetId)
+      .then((r) => setFiles(r.files))
+      .catch(() => setFiles([]));
+  }, [runId, selectedAsset?.assetId, selectedAsset?.fileCount, selectedAsset?.condition]);
+
+  /** Envia um comando; o `commandId` e estavel para permitir retry idempotente. */
+  const sendCommand = useCallback(
+    async (
+      envelope: Parameters<typeof apiClient.sendCommand>[1],
+    ): Promise<{ ok: boolean; message: string }> => {
+      if (!runId) return { ok: false, message: 'Sem rodada ativa.' };
+      // Nunca confirmar otimisticamente: aguarda o commit do servidor.
+      setBusy(true);
+      try {
+        const receipt = await apiClient.sendCommand(runId, envelope);
+        await refreshSnapshot();
+        if (receipt.accepted) {
+          return {
+            ok: true,
+            message:
+              receipt.pointsAwarded > 0
+                ? `Acao confirmada (+${receipt.pointsAwarded} pontos).`
+                : 'Acao confirmada.',
+          };
+        }
+        return { ok: false, message: describeRejection(receipt.result) };
+      } catch (err) {
+        return { ok: false, message: err instanceof Error ? err.message : 'Falha na acao.' };
+      } finally {
+        setBusy(false);
+      }
+    },
+    [runId, refreshSnapshot],
+  );
+
+  if (screen === 'login') {
+    return <LoginScreen onLoggedIn={async () => {
+      const me = await apiClient.me();
+      setIdentity(me);
+      setScreen(me.authorizedRunIds.length > 0 ? 'game' : 'lobby');
+    }} />;
+  }
+
+  if (screen === 'lobby' || !snapshot) {
+    return (
+      <main style={{ padding: 'var(--acme-gap)' }}>
+        <h1>ACME Ransomware Arena</h1>
+        <p className="acme-panel">
+          Aguardando o facilitador iniciar a partida. O cronometro so comeca quando a sessao for
+          iniciada oficialmente.
+        </p>
+      </main>
+    );
+  }
+
+  return (
+    <main style={{ padding: 'var(--acme-gap)', display: 'grid', gap: 'var(--acme-gap)' }}>
+      <h1 style={{ fontSize: 20, margin: 0 }}>ACME Ransomware Arena</h1>
+
+      <GameHud
+        snapshot={snapshot}
+        connection={connection}
+        syncedGameTimeMs={syncedGameTimeMs}
+        paused={paused}
+      />
+
+      {notice && (
+        <p className="acme-panel" role="status" data-testid="run-notice">
+          {notice}
+        </p>
+      )}
+
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1fr)',
+          gap: 'var(--acme-gap)',
+        }}
+      >
+        <OfficeMap
+          assets={snapshot.assets}
+          selectedAssetId={selectedAssetId}
+          onSelect={setSelectedAssetId}
+        />
+
+        <div style={{ display: 'grid', gap: 'var(--acme-gap)', alignContent: 'start' }}>
+          {selectedAsset && (
+            <DesktopWindow
+              asset={selectedAsset}
+              files={files}
+              busy={busy}
+              onClose={() => setSelectedAssetId(null)}
+              onDisableNic={() => {
+                void sendCommand({
+                  commandId: newCommandId(),
+                  type: 'DISABLE_NIC',
+                  assetId: selectedAsset.assetId,
+                  expectedAssetRevision: selectedAsset.revision,
+                  payload: {},
+                });
+              }}
+              onCreateFile={(name) =>
+                sendCommand({
+                  commandId: newCommandId(),
+                  type: 'CREATE_FILE',
+                  assetId: selectedAsset.assetId,
+                  payload: { name },
+                }).then((r) => ({
+                  ok: r.ok,
+                  // Feedback neutro: nunca diz se o nome era a solucao (FR-040).
+                  message: r.ok ? 'Arquivo criado.' : r.message,
+                }))
+              }
+            />
+          )}
+
+          <FirewallConsole
+            assets={snapshot.assets}
+            rules={snapshot.firewallRules}
+            busy={busy}
+            onCreateRule={(assetId, targetIp) => {
+              const asset = snapshot.assets.find((a) => a.assetId === assetId);
+              void sendCommand({
+                commandId: newCommandId(),
+                type: 'FIREWALL_BLOCK',
+                assetId,
+                ...(asset ? { expectedAssetRevision: asset.revision } : {}),
+                payload: { targetIp },
+              });
+            }}
+          />
+
+          <Leaderboard
+            rows={leaderboard}
+            allRunsFinished={allFinished}
+            {...(snapshot.runId ? { myRunId: snapshot.runId } : {})}
+          />
+        </div>
+      </div>
+    </main>
+  );
+}
+
+/** Mensagens de rejeicao — genericas, nunca revelam gabarito. */
+function describeRejection(result: string): string {
+  switch (result) {
+    case 'REJECTED_OUT_OF_WINDOW':
+      return 'Acao fora da janela de alerta deste host.';
+    case 'REJECTED_ENCRYPTED':
+      return 'Este host ja esta criptografado.';
+    case 'REJECTED_NOT_TARGETABLE':
+      return 'Este host nao e um alvo valido para esta acao.';
+    case 'REJECTED_WRONG_TEAM':
+      return 'Host indisponivel para a sua equipe.';
+    case 'REJECTED_RUN_ENDED':
+      return 'A rodada da sua equipe foi encerrada.';
+    case 'REJECTED_INVALID_NAME':
+      return 'Nome de arquivo invalido.';
+    case 'REJECTED_FILE_LIMIT':
+      return 'Limite de arquivos deste host atingido.';
+    case 'REJECTED_STALE_REVISION':
+      return 'O estado deste host mudou. Tente novamente.';
+    case 'REJECTED_TARGET_IP_MISMATCH':
+      return 'O IP alvo nao corresponde ao host.';
+    default:
+      return 'Acao nao permitida agora.';
+  }
+}
+
+function LoginScreen({ onLoggedIn }: { onLoggedIn(): Promise<void> }): JSX.Element {
+  const [login, setLogin] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState<string | null>(null);
+
+  return (
+    <main style={{ padding: 'var(--acme-gap)', maxWidth: 380 }}>
+      <h1 style={{ fontSize: 20 }}>ACME Ransomware Arena</h1>
+      <form
+        className="acme-panel"
+        onSubmit={(e) => {
+          e.preventDefault();
+          setError(null);
+          apiClient
+            .login(login, password)
+            .then(onLoggedIn)
+            .catch(() => setError('Credenciais invalidas.'));
+        }}
+      >
+        <label htmlFor="login">Login</label>
+        <input
+          id="login"
+          value={login}
+          onChange={(e) => setLogin(e.target.value)}
+          style={{ width: '100%' }}
+        />
+        <label htmlFor="password" style={{ display: 'block', marginTop: 8 }}>
+          Senha
+        </label>
+        <input
+          id="password"
+          type="password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          style={{ width: '100%' }}
+        />
+        <button type="submit" style={{ marginTop: 12 }} data-testid="login-submit">
+          Entrar
+        </button>
+        {error && (
+          <p role="alert" style={{ color: 'var(--acme-danger)', fontSize: 13 }}>
+            {error}
+          </p>
+        )}
+      </form>
+    </main>
+  );
+}
