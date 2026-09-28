@@ -74,7 +74,8 @@ export async function buildApp(handle: DatabaseHandle): Promise<BuiltApp> {
     if ((error as { validation?: unknown }).validation) {
       return reply.code(400).send({ code: 'INVALID_INPUT', message: 'Entrada invalida.' });
     }
-    app.log.error({ err: error.message }, 'erro nao tratado');
+    const message = error instanceof Error ? error.message : String(error);
+    app.log.error({ err: message }, 'erro nao tratado');
     return reply.code(500).send({ code: 'INTERNAL_ERROR', message: 'Erro interno.' });
   });
 

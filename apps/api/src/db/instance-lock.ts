@@ -6,8 +6,16 @@
  * Este lock falha na inicializacao se outro processo vivo ja for proprietario
  * do arquivo SQLite.
  */
-import { existsSync, readFileSync, unlinkSync, writeFileSync, openSync, closeSync } from 'node:fs';
-import { resolve } from 'node:path';
+import {
+  existsSync,
+  readFileSync,
+  unlinkSync,
+  writeFileSync,
+  openSync,
+  closeSync,
+  mkdirSync,
+} from 'node:fs';
+import { dirname, resolve } from 'node:path';
 
 export interface InstanceLock {
   readonly lockPath: string;
@@ -60,12 +68,17 @@ export function acquireInstanceLock(dbPath: string): InstanceLock {
     unlinkSync(lockPath);
   }
 
+  // Garante que o diretorio do banco existe antes de criar o arquivo de lock.
+  mkdirSync(dirname(lockPath), { recursive: true });
+
   // 'wx' falha se o arquivo aparecer entre a checagem e a criacao (corrida).
   try {
     const fd = openSync(lockPath, 'wx');
     closeSync(fd);
-  } catch {
-    throw new InstanceLockError(`Nao foi possivel criar o lock de instancia em ${lockPath}.`);
+  } catch (err) {
+    throw new InstanceLockError(
+      `Nao foi possivel criar o lock de instancia em ${lockPath}: ${(err as Error).message}`,
+    );
   }
   writeFileSync(lockPath, String(process.pid), 'utf8');
   heldByThisProcess.add(lockPath);
