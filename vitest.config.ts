@@ -9,8 +9,16 @@ export default defineConfig({
       ),
     },
   },
+  ssr: {
+    // `node:sqlite` e um builtin experimental que o Vite tenta resolver como
+    // pacote; externalizar deixa o import nativo do Node intacto.
+    external: ['node:sqlite', 'better-sqlite3'],
+  },
   test: {
     environment: 'node',
+    server: {
+      deps: { external: [/node:sqlite/, /better-sqlite3/] },
+    },
     include: ['tests/unit/**/*.test.ts', 'tests/integration/**/*.test.ts'],
     exclude: ['tests/e2e/**'],
     reporters: ['default'],

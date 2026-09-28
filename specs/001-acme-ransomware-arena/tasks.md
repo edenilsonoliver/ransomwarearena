@@ -54,20 +54,20 @@ Conforme `plan.md` (Web application / monólito modular):
 
 ### Contratos compartilhados
 
-- [ ] T008 [P] Definir tipos públicos base (`Condition`, `Connectivity`, `AssetRole`, `RunStatus`) em `packages/contracts/src/domain.ts`, conforme os enums de `spec.md`/`data-model.md`; **nunca** incluir `PrivateScenario` ou qualquer campo de gabarito neste pacote.
-- [ ] T009 [P] Definir o envelope de comando (`CommandEnvelope`, tipos `FIREWALL_BLOCK`, `DISABLE_NIC`, `CREATE_FILE`, `SAVE_INVESTIGATION_DRAFT`, `SUBMIT_DIAGNOSIS`) em `packages/contracts/src/commands.ts`, conforme `contracts/command-envelope.md`.
-- [ ] T010 [P] Definir o envelope de evento público (`DomainEventEnvelope`, tipos `RUN_STARTED`, `ASSET_ALERT_STARTED`, `ASSET_ISOLATED`, `ASSET_ENCRYPTED`, `FILE_CREATED`, `LOGS_AVAILABLE`, `SCORE_CHANGED`, `INVESTIGATION_UPDATED`, `DIAGNOSIS_RESULT`, `RUN_ENDED`, `MATCH_PAUSED`, `MATCH_RESUMED`, `CLOCK_SYNC`, `PRESENCE_CHANGED`) em `packages/contracts/src/events.ts`, conforme `contracts/realtime-events.md`.
-- [ ] T011 [P] Definir JSON Schemas Fastify para validação de entrada de todas as rotas de `contracts/rest-api.md` em `packages/contracts/src/schemas/`, com allowlist de campos de resposta por papel (Administrador/Facilitador/Jogador).
+- [X] T008 [P] Definir tipos públicos base (`Condition`, `Connectivity`, `AssetRole`, `RunStatus`) em `packages/contracts/src/domain.ts`, conforme os enums de `spec.md`/`data-model.md`; **nunca** incluir `PrivateScenario` ou qualquer campo de gabarito neste pacote.
+- [X] T009 [P] Definir o envelope de comando (`CommandEnvelope`, tipos `FIREWALL_BLOCK`, `DISABLE_NIC`, `CREATE_FILE`, `SAVE_INVESTIGATION_DRAFT`, `SUBMIT_DIAGNOSIS`) em `packages/contracts/src/commands.ts`, conforme `contracts/command-envelope.md`.
+- [X] T010 [P] Definir o envelope de evento público (`DomainEventEnvelope`, tipos `RUN_STARTED`, `ASSET_ALERT_STARTED`, `ASSET_ISOLATED`, `ASSET_ENCRYPTED`, `FILE_CREATED`, `LOGS_AVAILABLE`, `SCORE_CHANGED`, `INVESTIGATION_UPDATED`, `DIAGNOSIS_RESULT`, `RUN_ENDED`, `MATCH_PAUSED`, `MATCH_RESUMED`, `CLOCK_SYNC`, `PRESENCE_CHANGED`) em `packages/contracts/src/events.ts`, conforme `contracts/realtime-events.md`.
+- [X] T011 [P] Definir JSON Schemas Fastify para validação de entrada de todas as rotas de `contracts/rest-api.md` em `packages/contracts/src/schemas/`, com allowlist de campos de resposta por papel (Administrador/Facilitador/Jogador).
 
 ### Persistência
 
-- [ ] T012 Criar migration inicial em `db/migrations/0001_init.sql` com as tabelas `users`, `auth_sessions`, `teams`, `team_memberships` — `users.login_normalized` UNIQUE, `users.password_hash` nunca nulo, `auth_sessions.token_hash` UNIQUE.
-- [ ] T013 Criar migration `db/migrations/0002_matches.sql` com `matches`, `match_facilitators`, `match_teams`, `match_participants` — UNIQUE(match_id, team_id) em `match_teams`, UNIQUE(match_id, user_id) em `match_participants`.
-- [ ] T014 Criar migration `db/migrations/0003_runtime.sql` com `run_scenarios`, `assets`, `virtual_files`, `firewall_rules`, `scheduled_events` — UNIQUE(run_id, inventory_code) e UNIQUE(run_id, ip) em `assets`; UNIQUE(asset_id, virtual_directory, normalized_name) em `virtual_files`; UNIQUE(asset_id) em `firewall_rules`; índice (status, due_game_ms) em `scheduled_events`.
-- [ ] T015 Criar migration `db/migrations/0004_siem_investigation.sql` com `simulated_logs`, `investigation_drafts`, `investigation_attempts` — índices (run_id, timestamp_utc), (run_id, asset_id), (run_id, source) em `simulated_logs`; UNIQUE(run_id) em `investigation_drafts`.
-- [ ] T016 Criar migration `db/migrations/0005_scoring_audit.sql` com `score_events`, `command_receipts`, `domain_events`, `audit_events` — UNIQUE(dedup_key) em `score_events`; UNIQUE(run_id, command_id) em `command_receipts`; UNIQUE(run_id, sequence) em `domain_events`.
-- [ ] T017 Implementar módulo de conexão SQLite em `apps/api/src/db/connection.ts`: habilitar WAL, `PRAGMA foreign_keys = ON`, `busy_timeout` configurado, e runner de migrations que aplica os arquivos de `db/migrations/` em ordem.
-- [ ] T018 Implementar lock de instância única do processo (falhar na inicialização se já houver instância proprietária do arquivo SQLite) em `apps/api/src/db/instance-lock.ts`.
+- [X] T012 Criar migration inicial em `db/migrations/0001_init.sql` com as tabelas `users`, `auth_sessions`, `teams`, `team_memberships` — `users.login_normalized` UNIQUE, `users.password_hash` nunca nulo, `auth_sessions.token_hash` UNIQUE.
+- [X] T013 Criar migration `db/migrations/0002_matches.sql` com `matches`, `match_facilitators`, `match_teams`, `match_participants` — UNIQUE(match_id, team_id) em `match_teams`, UNIQUE(match_id, user_id) em `match_participants`.
+- [X] T014 Criar migration `db/migrations/0003_runtime.sql` com `run_scenarios`, `assets`, `virtual_files`, `firewall_rules`, `scheduled_events` — UNIQUE(run_id, inventory_code) e UNIQUE(run_id, ip) em `assets`; UNIQUE(asset_id, virtual_directory, normalized_name) em `virtual_files`; UNIQUE(asset_id) em `firewall_rules`; índice (status, due_game_ms) em `scheduled_events`.
+- [X] T015 Criar migration `db/migrations/0004_siem_investigation.sql` com `simulated_logs`, `investigation_drafts`, `investigation_attempts` — índices (run_id, timestamp_utc), (run_id, asset_id), (run_id, source) em `simulated_logs`; UNIQUE(run_id) em `investigation_drafts`.
+- [X] T016 Criar migration `db/migrations/0005_scoring_audit.sql` com `score_events`, `command_receipts`, `domain_events`, `audit_events` — UNIQUE(dedup_key) em `score_events`; UNIQUE(run_id, command_id) em `command_receipts`; UNIQUE(run_id, sequence) em `domain_events`.
+- [X] T017 Implementar módulo de conexão SQLite em `apps/api/src/db/connection.ts`: habilitar WAL, `PRAGMA foreign_keys = ON`, `busy_timeout` configurado, e runner de migrations que aplica os arquivos de `db/migrations/` em ordem.
+- [X] T018 Implementar lock de instância única do processo (falhar na inicialização se já houver instância proprietária do arquivo SQLite) em `apps/api/src/db/instance-lock.ts`.
 
 ### Identidade e autorização (base)
 
