@@ -20,8 +20,25 @@ import { DesktopWindow } from '../features/workstation/DesktopWindow.js';
 import { FirewallConsole } from '../features/firewall/FirewallConsole.js';
 import { GameHud } from '../features/hud/GameHud.js';
 import { Leaderboard } from '../features/results/Leaderboard.js';
+import { UserAdminPanel } from '../features/admin/UserAdminPanel.js';
+import { TeamAdminPanel } from '../features/admin/TeamAdminPanel.js';
+import { MatchManagementPanel } from '../features/admin/MatchManagementPanel.js';
+import { LobbyScreen } from '../features/lobby/LobbyScreen.js';
 
-type Screen = 'login' | 'lobby' | 'game';
+/**
+ * Telas do fluxo de entrada (T085-T087):
+ *   login -> [change-password, se must_change_password] -> admin | lobby -> game
+ * A escolha entre `admin` e `lobby` segue o papel devolvido por `/auth/me`;
+ * quem tem run atribuida cai direto em `game`.
+ */
+type Screen = 'login' | 'change-password' | 'admin' | 'lobby' | 'game';
+
+/** Decide a tela inicial a partir da identidade autenticada (nunca do cliente). */
+function screenFor(me: AuthenticatedIdentity): Screen {
+  if (me.mustChangePassword) return 'change-password';
+  if (me.authorizedRunIds.length > 0) return 'game';
+  return me.role === 'ADMIN' || me.role === 'FACILITATOR' ? 'admin' : 'lobby';
+}
 
 export function AppShell(): JSX.Element {
   const [screen, setScreen] = useState<Screen>('login');
@@ -36,6 +53,7 @@ export function AppShell(): JSX.Element {
   const [allFinished, setAllFinished] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [lobbyMatchId, setLobbyMatchId] = useState<string | null>(null);
   const clientRef = useRef<RealtimeClient | null>(null);
 
   // Sessao existente (ex.: apos recarregar a pagina).
@@ -44,12 +62,28 @@ export function AppShell(): JSX.Element {
       .me()
       .then((me) => {
         setIdentity(me);
-        setScreen(me.authorizedRunIds.length > 0 ? 'game' : 'lobby');
+        setScreen(screenFor(me));
       })
       .catch(() => setScreen('login'));
   }, []);
 
   const runId = identity?.authorizedRunIds[0] ?? null;
+
+  // Jogador no lobby: descobre qual sessao aguarda inicio. `GET /matches` ja
+  // devolve apenas as sessoes autorizadas ao usuario.
+  useEffect(() => {
+    if (screen !== 'lobby') return;
+    apiClient
+      .listMatches()
+      .then((res) => {
+        const pending =
+          res.matches.find((m) => m.status === 'LOBBY' || m.status === 'DRAFT') ??
+          res.matches.find((m) => m.status === 'RUNNING' || m.status === 'PAUSED') ??
+          null;
+        setLobbyMatchId(pending?.matchId ?? null);
+      })
+      .catch(() => setLobbyMatchId(null));
+  }, [screen]);
 
   /** Recarrega o snapshot autorizado — unica fonte de verdade do estado. */
   const refreshSnapshot = useCallback(async () => {
@@ -169,23 +203,67 @@ export function AppShell(): JSX.Element {
     [runId, refreshSnapshot],
   );
 
-  if (screen === 'login') {
-    return <LoginScreen onLoggedIn={async () => {
-      const me = await apiClient.me();
-      setIdentity(me);
-      setScreen(me.authorizedRunIds.length > 0 ? 'game' : 'lobby');
-    }} />;
+  const reloadIdentity = useCallback(async () => {
+    const me = await apiClient.me();
+    setIdentity(me);
+    setScreen(screenFor(me));
+  }, []);
+
+  const logout = useCallback(() => {
+    apiClient
+      .logout()
+      .catch(() => undefined)
+      .finally(() => {
+        setIdentity(null);
+        setSnapshot(null);
+        setScreen('login');
+      });
+  }, []);
+
+  if (screen === 'login' || !identity) {
+    return <LoginScreen onLoggedIn={reloadIdentity} />;
+  }
+
+  // Senha temporaria emitida pelo administrador: troca obrigatoria antes de
+  // qualquer outra tela (FR-004).
+  if (screen === 'change-password') {
+    return <ChangePasswordScreen onChanged={reloadIdentity} />;
+  }
+
+  if (screen === 'admin') {
+    return (
+      <main style={{ padding: 'var(--acme-gap)', display: 'grid', gap: 'var(--acme-gap)' }}>
+        <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <h1 style={{ fontSize: 20, margin: 0 }}>ACME Ransomware Arena — administracao</h1>
+          <span style={{ fontSize: 14 }}>
+            {identity.displayName} ({identity.role}){' '}
+            <button type="button" onClick={logout}>
+              Sair
+            </button>
+          </span>
+        </header>
+
+        {/* Cadastro de contas e equipes e exclusivo do papel Administrador. */}
+        {identity.role === 'ADMIN' && (
+          <>
+            <UserAdminPanel />
+            <TeamAdminPanel />
+          </>
+        )}
+        <MatchManagementPanel />
+      </main>
+    );
   }
 
   if (screen === 'lobby' || !snapshot) {
     return (
-      <main style={{ padding: 'var(--acme-gap)' }}>
-        <h1>ACME Ransomware Arena</h1>
-        <p className="acme-panel">
-          Aguardando o facilitador iniciar a partida. O cronometro so comeca quando a sessao for
-          iniciada oficialmente.
-        </p>
-      </main>
+      <LobbyScreen
+        matchId={lobbyMatchId}
+        displayName={identity.displayName}
+        connection={connection}
+        onMatchStarted={() => void reloadIdentity()}
+        onLogout={logout}
+      />
     );
   }
 
@@ -341,6 +419,60 @@ function LoginScreen({ onLoggedIn }: { onLoggedIn(): Promise<void> }): JSX.Eleme
         />
         <button type="submit" style={{ marginTop: 12 }} data-testid="login-submit">
           Entrar
+        </button>
+        {error && (
+          <p role="alert" style={{ color: 'var(--acme-danger)', fontSize: 13 }}>
+            {error}
+          </p>
+        )}
+      </form>
+    </main>
+  );
+}
+
+/** Troca obrigatoria de senha (FR-004). */
+function ChangePasswordScreen({ onChanged }: { onChanged(): Promise<void> }): JSX.Element {
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [error, setError] = useState<string | null>(null);
+
+  return (
+    <main style={{ padding: 'var(--acme-gap)', maxWidth: 380 }} data-testid="change-password-screen">
+      <h1 style={{ fontSize: 20 }}>Troca de senha obrigatoria</h1>
+      <form
+        className="acme-panel"
+        onSubmit={(e) => {
+          e.preventDefault();
+          setError(null);
+          apiClient
+            .changePassword(currentPassword, newPassword)
+            .then(onChanged)
+            .catch((err: unknown) =>
+              setError(err instanceof Error ? err.message : 'Falha ao trocar a senha.'),
+            );
+        }}
+      >
+        <label htmlFor="current-password">Senha atual</label>
+        <input
+          id="current-password"
+          type="password"
+          value={currentPassword}
+          onChange={(e) => setCurrentPassword(e.target.value)}
+          style={{ width: '100%' }}
+        />
+        <label htmlFor="new-password" style={{ display: 'block', marginTop: 8 }}>
+          Nova senha (minimo 10 caracteres)
+        </label>
+        <input
+          id="new-password"
+          type="password"
+          minLength={10}
+          value={newPassword}
+          onChange={(e) => setNewPassword(e.target.value)}
+          style={{ width: '100%' }}
+        />
+        <button type="submit" style={{ marginTop: 12 }} data-testid="change-password-submit">
+          Trocar senha
         </button>
         {error && (
           <p role="alert" style={{ color: 'var(--acme-danger)', fontSize: 13 }}>

@@ -54,6 +54,39 @@ export const createTeamBodySchema = {
   },
 } as const;
 
+/**
+ * Alteracao de conta (T080). Todos os campos opcionais, mas ao menos um deve
+ * vir preenchido — `minProperties: 1` evita um PATCH vazio silencioso.
+ * `active: false` e desativacao logica; nao existe rota de exclusao fisica.
+ */
+export const patchUserBodySchema = {
+  type: 'object',
+  additionalProperties: false,
+  minProperties: 1,
+  properties: {
+    displayName: { type: 'string', minLength: 1, maxLength: 120 },
+    role: { type: 'string', enum: [...USER_ROLES] },
+    active: { type: 'boolean' },
+    /** Anonimizacao irreversivel do nome de exibicao e do login (FR-003). */
+    anonymize: { type: 'boolean' },
+  },
+} as const;
+
+/** Alteracao de equipe e da sua composicao vigente (T081). */
+export const patchTeamBodySchema = {
+  type: 'object',
+  additionalProperties: false,
+  minProperties: 1,
+  properties: {
+    name: { type: 'string', minLength: 1, maxLength: 120 },
+    color: { type: 'string', maxLength: 32 },
+    active: { type: 'boolean' },
+    anonymize: { type: 'boolean' },
+    /** Substitui a composicao vigente pela lista informada. */
+    memberIds: { type: 'array', maxItems: 24, items: uuid },
+  },
+} as const;
+
 export const createMatchBodySchema = {
   type: 'object',
   required: ['title', 'teamIds'],

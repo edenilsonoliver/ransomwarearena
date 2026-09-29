@@ -40,14 +40,25 @@ export function registerMatchRoutes(app: FastifyInstance, deps: MatchRoutesDeps)
     const user = guard.requireUser(request);
     const rows =
       user.role === 'PLAYER'
-        ? (deps.handle.db
+        ? // Antes do start atomico `match_participants` ainda nao existe, mas o
+          // jogador precisa enxergar a sessao em lobby para confirmar prontidao
+          // (FR-010). Por isso a visibilidade tambem considera a equipe vigente
+          // do usuario; a autorizacao de rodada continua por participacao real.
+          (deps.handle.db
             .prepare(
               `SELECT DISTINCT m.id AS matchId, m.title, m.status
                  FROM matches m
                  JOIN match_participants p ON p.match_id = m.id
-                WHERE p.user_id = ? ORDER BY m.created_at DESC`,
+                WHERE p.user_id = ?
+               UNION
+               SELECT DISTINCT m.id AS matchId, m.title, m.status
+                 FROM matches m
+                 JOIN match_teams mt ON mt.match_id = m.id
+                 JOIN team_memberships tm ON tm.team_id = mt.team_id
+                WHERE tm.user_id = ? AND tm.left_at IS NULL
+                  AND m.status IN ('DRAFT','LOBBY')`,
             )
-            .all(user.userId) as unknown[])
+            .all(user.userId, user.userId) as unknown[])
         : (deps.handle.db
             .prepare('SELECT id AS matchId, title, status FROM matches ORDER BY created_at DESC')
             .all() as unknown[]);

@@ -7,6 +7,7 @@ import { resolve } from 'node:path';
 import { buildApp } from './app.js';
 import { openAndMigrate } from './db/connection.js';
 import { acquireInstanceLock } from './db/instance-lock.js';
+import { bootstrapFirstAdmin } from './modules/identity/bootstrap-admin.js';
 
 const DB_PATH = process.env.ACME_DB_PATH ?? resolve('data/arena.sqlite');
 const PORT = Number.parseInt(process.env.PORT ?? '3000', 10);
@@ -16,6 +17,19 @@ async function main(): Promise<void> {
   const lock = acquireInstanceLock(DB_PATH);
   const handle = await openAndMigrate(DB_PATH);
   const { app, scheduler } = await buildApp(handle);
+
+  // Primeiro administrador em banco vazio: sem isso nenhuma rota /admin/* e
+  // alcancavel e o sistema fica inutilizavel (ver bootstrap-admin.ts).
+  const bootstrap = await bootstrapFirstAdmin(handle);
+  if (bootstrap.created) {
+    app.log.warn(
+      `Administrador inicial criado: login "${bootstrap.login}".` +
+        (bootstrap.generatedPassword
+          ? ` Senha temporaria (exibida uma unica vez): ${bootstrap.generatedPassword}`
+          : ' Senha definida por ACME_BOOTSTRAP_PASSWORD.') +
+        ' Troca obrigatoria no primeiro acesso.',
+    );
+  }
 
   // Servir a SPA construida, quando presente.
   const webDist = process.env.ACME_WEB_DIST ?? resolve('apps/web/dist');

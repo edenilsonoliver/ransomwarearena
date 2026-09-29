@@ -87,3 +87,48 @@ npm run dev:web                   # SPA em http://localhost:5173 (proxy para a A
 
 O E2E (`npm run test:e2e`) exige servidor ativo e contas semeadas; sem isso a
 suite se auto-marca como skipped em vez de falhar.
+
+---
+
+# Fase 5 (User Story 3) — decisoes
+
+## Bootstrap do primeiro administrador (decisao nova)
+
+`FR-002` proibe autocadastro publico e todas as rotas `/admin/*` exigem sessao
+ADMIN — em um banco vazio ninguem consegue entrar. Os documentos de design nao
+definem como nasce a primeira conta. Opcao adotada (a mais conservadora):
+
+- `apps/api/src/modules/identity/bootstrap-admin.ts`, chamado no boot do
+  servidor. **Nao existe rota HTTP de bootstrap.**
+- Roda **somente** quando `users` esta vazia; a partir da segunda conta, a
+  criacao e exclusivamente por `POST /admin/users`.
+- Login por `ACME_BOOTSTRAP_LOGIN` (padrao `admin`); senha por
+  `ACME_BOOTSTRAP_PASSWORD` ou, se ausente, sorteada e impressa **uma unica
+  vez** no log de inicializacao (nunca persistida em claro).
+- `must_change_password = 1`: a senha de bootstrap so serve para o primeiro
+  acesso; a SPA redireciona para a tela de troca obrigatoria.
+
+```bash
+ACME_BOOTSTRAP_PASSWORD=senha-de-bootstrap-123 node apps/api/dist/server.js
+```
+
+## Outras decisoes da Fase 5
+
+| Tema | Decisao |
+|---|---|
+| T084 | Ja concluida na Fase 2. As quatro rotas `/auth/*` existiam completas; nesta fase apenas as rotas `/admin/*` minimas foram **extraidas** de `auth-routes.ts` para `admin-user-routes.ts` / `admin-team-routes.ts`, como exige `rest-api.md` ("rotas /admin/* fisicamente separadas das rotas de jogo"). |
+| Exclusao fisica | Permitida **so** para cadastro sem historico (erro de digitacao recem-criado). Com historico: 409 `HISTORY_PRESERVED`, com desativacao/anonimizacao como alternativa (FR-003). |
+| Anonimizacao | Pseudonimo derivado do id (`anon-...`), senha substituida por hash aleatorio descartado, conta desativada. O `user_id` e o `team_name_snapshot` de `match_teams` **nao** mudam: o resultado historico continua legivel. |
+| Auto-bloqueio | `PATCH /admin/users/:id` responde 409 `SELF_LOCKOUT` se o admin tentar desativar, rebaixar ou anonimizar a propria conta — evita deixar o sistema sem administrador. |
+| Composicao de equipe | `memberIds` em `PATCH /admin/teams/:id` substitui a composicao **vigente**; quem sai recebe `left_at`, nunca `DELETE`. |
+| Visibilidade de lobby | `GET /matches` passou a incluir, para jogador, as sessoes em `DRAFT`/`LOBBY` alcancaveis pela **equipe vigente**: antes do start atomico `match_participants` esta vazio e o jogador nao conseguia ver o lobby para confirmar prontidao (FR-010). A autorizacao de rodada continua exigindo participacao real. |
+| Monitor do facilitador | Resumo **agregado** por condicao de ativo. Nao expoe gabarito (paciente zero, vetor, ordem de alvos): leitura de gabarito em area privada e da Fase 6 (debriefing, US4). |
+| CRUD administrativo | Operacoes REST comuns, fora do envelope de comando do motor (sem `commandId`), conforme `rest-api.md`. O motor (`apps/api/src/engine/`) nao foi tocado nesta fase. |
+
+## Resolucao de `@acme/contracts` no runtime compilado
+
+Rodar `node apps/api/dist/server.js` em um worktree **sem** `node_modules` faz o
+Node resolver `@acme/contracts` no checkout principal (dist desatualizado), com
+`SyntaxError: does not provide an export named ...`. Em um clone normal
+(`npm install` na raiz) o workspace resolve corretamente; se o erro aparecer,
+rode `npm install` na raiz.

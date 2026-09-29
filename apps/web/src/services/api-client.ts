@@ -15,6 +15,67 @@ import type {
   RunSnapshot,
 } from '@acme/contracts';
 
+/** DTOs administrativos — espelham a allowlist do servidor, sem gabarito. */
+export interface AdminUser {
+  userId: string;
+  displayName: string;
+  login: string;
+  role: 'ADMIN' | 'FACILITATOR' | 'PLAYER';
+  active: boolean;
+  mustChangePassword: boolean;
+}
+
+export interface AdminUserPatch {
+  displayName?: string;
+  role?: 'ADMIN' | 'FACILITATOR' | 'PLAYER';
+  active?: boolean;
+  anonymize?: boolean;
+}
+
+export interface AdminTeam {
+  teamId: string;
+  name: string;
+  color: string;
+  active: boolean;
+  members: { userId: string; displayName: string }[];
+}
+
+export interface AdminTeamPatch {
+  name?: string;
+  color?: string;
+  active?: boolean;
+  anonymize?: boolean;
+  memberIds?: string[];
+}
+
+export interface MonitorParticipant {
+  userId: string;
+  displayName: string;
+  ready: boolean;
+}
+
+export interface MonitorView {
+  matchId: string;
+  title: string;
+  status: string;
+  eligibility: { eligible: boolean; reason?: string; teamIds: string[] };
+  runs: {
+    runId: string;
+    teamName: string;
+    status: string;
+    score: number;
+    assetsSummary: {
+      total: number;
+      normal: number;
+      alert: number;
+      encrypted: number;
+      isolated: number;
+    };
+    participants: MonitorParticipant[];
+  }[];
+  lobby: { teamId: string; teamName: string; members: MonitorParticipant[] }[];
+}
+
 export const CSRF_HEADER = 'x-acme-csrf';
 const CSRF_COOKIE = 'acme_csrf';
 
@@ -105,6 +166,93 @@ export const apiClient = {
     matchId: string,
   ): Promise<{ matchId: string; allRunsFinished: boolean; rows: LeaderboardRow[] }> {
     return request(`/matches/${encodeURIComponent(matchId)}/leaderboard`);
+  },
+
+  changePassword(currentPassword: string, newPassword: string): Promise<{ changed: boolean }> {
+    return request('/auth/change-password', {
+      method: 'POST',
+      body: JSON.stringify({ currentPassword, newPassword }),
+    });
+  },
+
+  // --- Administracao (papel ADMIN, exceto listagem de equipes: FACILITATOR+) ---
+
+  listUsers(): Promise<{ users: AdminUser[] }> {
+    return request('/admin/users');
+  },
+
+  createUser(input: {
+    displayName: string;
+    login: string;
+    password: string;
+    role: 'ADMIN' | 'FACILITATOR' | 'PLAYER';
+  }): Promise<AdminUser> {
+    return request('/admin/users', { method: 'POST', body: JSON.stringify(input) });
+  },
+
+  patchUser(userId: string, patch: AdminUserPatch): Promise<AdminUser> {
+    return request(`/admin/users/${encodeURIComponent(userId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    });
+  },
+
+  /** A senha temporaria vem em claro UMA vez, para entrega ao usuario. */
+  resetPassword(
+    userId: string,
+  ): Promise<{ userId: string; temporaryPassword: string; mustChangePassword: boolean }> {
+    return request(`/admin/users/${encodeURIComponent(userId)}/reset-password`, {
+      method: 'POST',
+    });
+  },
+
+  listTeams(): Promise<{ teams: AdminTeam[] }> {
+    return request('/admin/teams');
+  },
+
+  createTeam(input: { name: string; color?: string; memberIds?: string[] }): Promise<AdminTeam> {
+    return request('/admin/teams', { method: 'POST', body: JSON.stringify(input) });
+  },
+
+  patchTeam(teamId: string, patch: AdminTeamPatch): Promise<AdminTeam> {
+    return request(`/admin/teams/${encodeURIComponent(teamId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    });
+  },
+
+  listMatches(): Promise<{ matches: { matchId: string; title: string; status: string }[] }> {
+    return request('/matches');
+  },
+
+  createMatch(input: { title: string; teamIds: string[] }): Promise<{ matchId: string }> {
+    return request('/matches', { method: 'POST', body: JSON.stringify(input) });
+  },
+
+  monitor(matchId: string): Promise<MonitorView> {
+    return request(`/admin/matches/${encodeURIComponent(matchId)}/monitor`);
+  },
+
+  startMatchForced(matchId: string, forceWithAbsent: boolean): Promise<{ started: boolean }> {
+    return request(`/matches/${encodeURIComponent(matchId)}/start`, {
+      method: 'POST',
+      body: JSON.stringify({ forceWithAbsent }),
+    });
+  },
+
+  pauseMatch(matchId: string): Promise<{ status: string }> {
+    return request(`/matches/${encodeURIComponent(matchId)}/pause`, { method: 'POST' });
+  },
+
+  resumeMatch(matchId: string): Promise<{ status: string }> {
+    return request(`/matches/${encodeURIComponent(matchId)}/resume`, { method: 'POST' });
+  },
+
+  cancelMatch(matchId: string, reason: string): Promise<{ status: string }> {
+    return request(`/matches/${encodeURIComponent(matchId)}/cancel`, {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+    });
   },
 
   match(matchId: string): Promise<{ matchId: string; title: string; status: string; myRunId: string | null }> {

@@ -13,16 +13,19 @@ import websocket from '@fastify/websocket';
 import Fastify, { type FastifyInstance } from 'fastify';
 import type { DatabaseHandle } from './db/connection.js';
 import { GameScheduler } from './engine/scheduler.js';
+import { registerAdminUserRoutes } from './modules/identity/admin-user-routes.js';
 import { registerAuthRoutes } from './modules/identity/auth-routes.js';
 import { HttpError } from './modules/identity/auth-middleware.js';
 import { assertCsrf, corsHeaders } from './modules/identity/csrf-cors.js';
 import { SessionService } from './modules/identity/session-service.js';
 import { ClockService } from './modules/matches/clock-service.js';
 import { CommandDispatcher } from './modules/matches/command-dispatcher.js';
+import { registerFacilitatorMonitorRoutes } from './modules/matches/facilitator-monitor-routes.js';
 import { registerMatchRoutes } from './modules/matches/match-routes.js';
 import { RecoveryService } from './modules/matches/recovery-service.js';
 import { EventPublisher } from './modules/realtime/event-publisher.js';
 import { registerWebSocketGateway } from './modules/realtime/ws-gateway.js';
+import { registerAdminTeamRoutes } from './modules/teams/admin-team-routes.js';
 import { registerRunRoutes } from './modules/workstations/run-routes.js';
 
 export interface BuiltApp {
@@ -80,6 +83,10 @@ export async function buildApp(handle: DatabaseHandle): Promise<BuiltApp> {
   });
 
   registerAuthRoutes(app, { handle, sessions });
+  // Rotas /admin/* em modulos separados das rotas de jogo (rest-api.md).
+  registerAdminUserRoutes(app, { handle, sessions });
+  registerAdminTeamRoutes(app, { handle, sessions });
+  registerFacilitatorMonitorRoutes(app, { handle, sessions });
   registerMatchRoutes(app, { handle, sessions, publisher });
   registerRunRoutes(app, { handle, sessions, publisher });
   registerWebSocketGateway(app, { handle, sessions, publisher });

@@ -183,20 +183,20 @@ Conforme `plan.md` (Web application / monólito modular):
 
 ### Tests for User Story 3
 
-- [ ] T077 [P] [US3] Teste de integração de cadastro (login normalizado sem diferenciação de maiúsculas/espaços, impedimento de exclusão física que rompa histórico) em `tests/integration/identity/user-registration.test.ts`.
-- [ ] T078 [P] [US3] Teste de integração de permissões por papel (Administrador/Facilitador/Jogador) validando acesso negado fora do escopo em `tests/integration/authorization/role-permissions.test.ts`.
-- [ ] T079 [P] [US3] Teste E2E Playwright do fluxo administrativo completo (cadastro de usuários/equipes, criação de sessão, bloqueio de início com uma equipe, início com duas) em `tests/e2e/admin-session-setup.spec.ts`.
+- [X] T077 [P] [US3] Teste de integração de cadastro (login normalizado sem diferenciação de maiúsculas/espaços, impedimento de exclusão física que rompa histórico) em `tests/integration/identity/user-registration.test.ts`.
+- [X] T078 [P] [US3] Teste de integração de permissões por papel (Administrador/Facilitador/Jogador) validando acesso negado fora do escopo em `tests/integration/authorization/role-permissions.test.ts`.
+- [X] T079 [P] [US3] Teste E2E Playwright do fluxo administrativo completo (cadastro de usuários/equipes, criação de sessão, bloqueio de início com uma equipe, início com duas) em `tests/e2e/admin-session-setup.spec.ts`.
 
 ### Implementation for User Story 3
 
-- [ ] T080 [P] [US3] Implementar rotas `GET/POST /admin/users`, `PATCH /admin/users/:id`, `POST /admin/users/:id/reset-password` (emissão de senha temporária com troca obrigatória) em `apps/api/src/modules/identity/admin-user-routes.ts` (depende de T019, T021).
-- [ ] T081 [P] [US3] Implementar rotas `GET/POST /admin/teams`, `PATCH /admin/teams/:id` em `apps/api/src/modules/teams/admin-team-routes.ts` (depende de T045, T021).
-- [ ] T082 [US3] Implementar desativação/anonimização de usuário e equipe (impedir exclusão física que rompa resultados históricos) em `apps/api/src/modules/identity/deactivation-service.ts` (depende de T080, T081).
-- [ ] T083 [US3] Implementar rota `GET /admin/matches/:id/monitor` (acompanhamento privado do facilitador) em `apps/api/src/modules/matches/facilitator-monitor-routes.ts` (depende de T046).
-- [ ] T084 [US3] Implementar rotas `POST /auth/login`, `POST /auth/logout`, `GET /auth/me`, `POST /auth/change-password` em `apps/api/src/modules/identity/auth-routes.ts` (depende de T019, T020, T022, T023).
-- [ ] T085 [P] [US3] Implementar UI de administração de usuários e equipes (listagem, criação, edição, desativação, emissão de senha temporária) em `apps/web/src/features/admin/UserAdminPanel.tsx` e `apps/web/src/features/admin/TeamAdminPanel.tsx`.
-- [ ] T086 [P] [US3] Implementar UI de criação/gestão de sessão pelo facilitador (vincular equipes, ver lobby, iniciar, pausar, retomar, cancelar) em `apps/web/src/features/admin/MatchManagementPanel.tsx`.
-- [ ] T087 [P] [US3] Implementar UI de lobby (lista de integrantes, estado de conexão, botão "Li as regras e estou pronto") em `apps/web/src/features/lobby/LobbyScreen.tsx`.
+- [X] T080 [P] [US3] Implementar rotas `GET/POST /admin/users`, `PATCH /admin/users/:id`, `POST /admin/users/:id/reset-password` (emissão de senha temporária com troca obrigatória) em `apps/api/src/modules/identity/admin-user-routes.ts` (depende de T019, T021).
+- [X] T081 [P] [US3] Implementar rotas `GET/POST /admin/teams`, `PATCH /admin/teams/:id` em `apps/api/src/modules/teams/admin-team-routes.ts` (depende de T045, T021).
+- [X] T082 [US3] Implementar desativação/anonimização de usuário e equipe (impedir exclusão física que rompa resultados históricos) em `apps/api/src/modules/identity/deactivation-service.ts` (depende de T080, T081).
+- [X] T083 [US3] Implementar rota `GET /admin/matches/:id/monitor` (acompanhamento privado do facilitador) em `apps/api/src/modules/matches/facilitator-monitor-routes.ts` (depende de T046).
+- [X] T084 [US3] (JA CONCLUIDA NA FASE 2 — `auth-routes.ts` implementa as quatro rotas; nesta fase apenas as rotas `/admin/*` foram extraidas para modulos separados) Implementar rotas `POST /auth/login`, `POST /auth/logout`, `GET /auth/me`, `POST /auth/change-password` em `apps/api/src/modules/identity/auth-routes.ts` (depende de T019, T020, T022, T023).
+- [X] T085 [P] [US3] Implementar UI de administração de usuários e equipes (listagem, criação, edição, desativação, emissão de senha temporária) em `apps/web/src/features/admin/UserAdminPanel.tsx` e `apps/web/src/features/admin/TeamAdminPanel.tsx`.
+- [X] T086 [P] [US3] Implementar UI de criação/gestão de sessão pelo facilitador (vincular equipes, ver lobby, iniciar, pausar, retomar, cancelar) em `apps/web/src/features/admin/MatchManagementPanel.tsx`.
+- [X] T087 [P] [US3] Implementar UI de lobby (lista de integrantes, estado de conexão, botão "Li as regras e estou pronto") em `apps/web/src/features/lobby/LobbyScreen.tsx`.
 
 **Checkpoint**: User Stories 1, 2 e 3 funcionam de forma independente; o ciclo administrativo completo de uma sessão está coberto.
 
