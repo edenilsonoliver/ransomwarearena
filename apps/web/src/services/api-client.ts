@@ -123,6 +123,93 @@ export interface InvestigationDto {
   solved: boolean;
 }
 
+// --- User Story 4: resultados, classificacao e debriefing -------------------
+
+/**
+ * Linha da classificacao final. Espelha a allowlist do servidor: apenas dados
+ * de placar, porque a classificacao e visivel a TODAS as equipes da sessao.
+ */
+export interface RankingRowDto {
+  runId: string;
+  teamName: string;
+  score: number;
+  status: string;
+  encryptedBusinessAssets: number;
+  endedAtGameMs: number | null;
+  position: number;
+  sharedPosition: boolean;
+  tiebreakApplied: 'ENCRYPTED_ASSETS' | 'COMPLETION_TIME' | null;
+}
+
+/**
+ * Debriefing da PROPRIA rodada. Contem o gabarito (vetor, paciente zero,
+ * marcador) — o servidor so o entrega DEPOIS do encerramento global da sessao,
+ * e nunca o de outra equipe.
+ */
+export interface DebriefingDto {
+  runId: string;
+  teamName: string;
+  outcome: string;
+  endedAtGameMs: number | null;
+  finalScore: number;
+  vector: string;
+  patientZero: { assetId: string; hostname: string; fictionalUser: string };
+  protectionMarker: string;
+  evidence: {
+    logId: string;
+    hostname: string;
+    source: string;
+    eventType: string;
+    summary: string;
+    timestampUtc: string;
+  }[];
+  diagnosis: {
+    solved: boolean;
+    attemptsUsed: number;
+    justification: string | null;
+    submittedVector: string | null;
+    submittedPatientZeroAssetId: string | null;
+  };
+  protectionFilesCreated: {
+    assetId: string;
+    hostname: string;
+    displayName: string;
+    createdAtGameMs: number;
+  }[];
+  containments: { assetId: string; hostname: string; method: string; points: number }[];
+  lostAssets: { assetId: string; hostname: string; role: string; fictionalUser: string }[];
+  erpOutcome: string;
+  scoreBreakdown: { kind: string; count: number; points: number }[];
+}
+
+export interface ResultsDto {
+  matchId: string;
+  title: string;
+  resultsPublished: boolean;
+  gateReason: string;
+  ranking: RankingRowDto[];
+  debriefing: DebriefingDto | null;
+}
+
+/** Linha do historico por equipe/sessao (FR-056) — sem agregacao entre sessoes. */
+export interface HistoryRowDto {
+  matchId: string;
+  matchTitle: string;
+  matchStatus: string;
+  teamId: string;
+  teamName: string;
+  runId: string;
+  bestScore: number;
+  status: string;
+  endedAtGameMs: number | null;
+  lostAssetsCount: number;
+  scenarioVersion: string;
+  rulesVersion: string;
+  difficulty: Record<string, number>;
+  resultsPublished: boolean;
+  createdAt: string;
+}
+
 export const CSRF_HEADER = 'x-acme-csrf';
 const CSRF_COOKIE = 'acme_csrf';
 
@@ -223,10 +310,32 @@ export const apiClient = {
     return request(`/runs/${encodeURIComponent(runId)}/investigation`);
   },
 
-  leaderboard(
-    matchId: string,
-  ): Promise<{ matchId: string; allRunsFinished: boolean; rows: LeaderboardRow[] }> {
+  leaderboard(matchId: string): Promise<{
+    matchId: string;
+    allRunsFinished: boolean;
+    resultsPublished: boolean;
+    rows: LeaderboardRow[];
+  }> {
     return request(`/matches/${encodeURIComponent(matchId)}/leaderboard`);
+  },
+
+  /**
+   * Resultado final e debriefing (US4). O servidor devolve 403
+   * `RESULTS_NOT_PUBLISHED` enquanto a sessao nao encerrar globalmente — o
+   * chamador deve tratar esse erro como "ainda bloqueado", nunca insistir.
+   */
+  results(matchId: string): Promise<ResultsDto> {
+    return request(`/matches/${encodeURIComponent(matchId)}/results`);
+  },
+
+  /** Historico por equipe/sessao. Rota de FACILITATOR+ (FR-056). */
+  history(filter: { teamId?: string; matchId?: string } = {}): Promise<{ rows: HistoryRowDto[] }> {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(filter)) {
+      if (value) params.set(key, value);
+    }
+    const qs = params.toString();
+    return request(`/matches/history${qs ? `?${qs}` : ''}`);
   },
 
   changePassword(currentPassword: string, newPassword: string): Promise<{ changed: boolean }> {

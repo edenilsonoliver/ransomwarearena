@@ -210,18 +210,18 @@ Conforme `plan.md` (Web application / monólito modular):
 
 ### Tests for User Story 4
 
-- [ ] T088 [P] [US4] Teste de unidade de critérios de desempate (menor quantidade de ativos criptografados, depois menor tempo de conclusão apenas entre vencedoras por proteção, posição compartilhada em empate persistente) em `tests/unit/results/tiebreak.test.ts`.
-- [ ] T089 [P] [US4] Teste de integração garantindo que o gabarito de uma equipe finalizada não é exposto antes do encerramento global da sessão em `tests/integration/results/no-leak-before-global-end.test.ts`.
-- [ ] T090 [P] [US4] Teste E2E Playwright do fluxo de resultados (leaderboard durante a sessão, resultados/debriefing após encerramento global) em `tests/e2e/results-debriefing.spec.ts`.
+- [X] T088 [P] [US4] Teste de unidade de critérios de desempate (menor quantidade de ativos criptografados, depois menor tempo de conclusão apenas entre vencedoras por proteção, posição compartilhada em empate persistente) em `tests/unit/results/tiebreak.test.ts`.
+- [X] T089 [P] [US4] Teste de integração garantindo que o gabarito de uma equipe finalizada não é exposto antes do encerramento global da sessão em `tests/integration/results/no-leak-before-global-end.test.ts`.
+- [X] T090 [P] [US4] Teste E2E Playwright do fluxo de resultados (leaderboard durante a sessão, resultados/debriefing após encerramento global) em `tests/e2e/results-debriefing.spec.ts`.
 
 ### Implementation for User Story 4
 
-- [ ] T091 [US4] Implementar cálculo de classificação final com critérios de desempate (pontuação → ativos criptografados → tempo de conclusão entre vencedoras por proteção → posição compartilhada) em `apps/api/src/modules/results/ranking-service.ts` (depende de T054).
-- [ ] T092 [US4] Implementar bloqueio de publicação de resultados/gabarito até que todas as equipes da sessão atinjam resultado terminal ou o tempo comum expire em `apps/api/src/modules/results/results-gate.ts` (depende de T053).
-- [ ] T093 [US4] Implementar rota `GET /matches/:id/results` (resultado final e dados de debriefing: vetor, paciente zero, pistas, arquivos criados, contenções, máquinas perdidas, composição da pontuação) em `apps/api/src/modules/results/results-routes.ts` (depende de T091, T092).
-- [ ] T094 [US4] Implementar histórico por equipe/sessão (melhores pontuações, versão de cenário, parâmetros de dificuldade, sem somar rodadas distintas) em `apps/api/src/modules/results/history-service.ts`.
-- [ ] T095 [P] [US4] Implementar UI de tela de resultados finais e debriefing (linha do tempo por equipe) em `apps/web/src/features/results/DebriefingScreen.tsx` (depende de T093).
-- [ ] T096 [P] [US4] Implementar UI de histórico de sessões/equipes em `apps/web/src/features/results/HistoryPanel.tsx` (depende de T094).
+- [X] T091 [US4] Implementar cálculo de classificação final com critérios de desempate (pontuação → ativos criptografados → tempo de conclusão entre vencedoras por proteção → posição compartilhada) em `apps/api/src/modules/results/ranking-service.ts` (depende de T054).
+- [X] T092 [US4] Implementar bloqueio de publicação de resultados/gabarito até que todas as equipes da sessão atinjam resultado terminal ou o tempo comum expire em `apps/api/src/modules/results/results-gate.ts` (depende de T053).
+- [X] T093 [US4] Implementar rota `GET /matches/:id/results` (resultado final e dados de debriefing: vetor, paciente zero, pistas, arquivos criados, contenções, máquinas perdidas, composição da pontuação) em `apps/api/src/modules/results/results-routes.ts` (depende de T091, T092).
+- [X] T094 [US4] Implementar histórico por equipe/sessão (melhores pontuações, versão de cenário, parâmetros de dificuldade, sem somar rodadas distintas) em `apps/api/src/modules/results/history-service.ts`.
+- [X] T095 [P] [US4] Implementar UI de tela de resultados finais e debriefing (linha do tempo por equipe) em `apps/web/src/features/results/DebriefingScreen.tsx` (depende de T093).
+- [X] T096 [P] [US4] Implementar UI de histórico de sessões/equipes em `apps/web/src/features/results/HistoryPanel.tsx` (depende de T094).
 
 **Checkpoint**: User Stories 1–4 funcionam de forma independente; o ciclo pedagógico completo (jogar → investigar → administrar → revisar) está coberto.
 

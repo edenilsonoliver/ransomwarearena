@@ -14,9 +14,11 @@ import type {
   RunSnapshot,
 } from '@acme/contracts';
 import {
+  ApiError,
   apiClient,
   newCommandId,
   type InvestigationDto,
+  type ResultsDto,
   type SiemLogQuery,
   type SiemLogsPage,
 } from '../services/api-client.js';
@@ -26,6 +28,8 @@ import { DesktopWindow } from '../features/workstation/DesktopWindow.js';
 import { FirewallConsole } from '../features/firewall/FirewallConsole.js';
 import { GameHud } from '../features/hud/GameHud.js';
 import { Leaderboard } from '../features/results/Leaderboard.js';
+import { DebriefingScreen } from '../features/results/DebriefingScreen.js';
+import { HistoryPanel } from '../features/results/HistoryPanel.js';
 import { UserAdminPanel } from '../features/admin/UserAdminPanel.js';
 import { TeamAdminPanel } from '../features/admin/TeamAdminPanel.js';
 import { MatchManagementPanel } from '../features/admin/MatchManagementPanel.js';
@@ -74,6 +78,10 @@ export function AppShell(): JSX.Element {
   const [evidence, setEvidence] = useState<EvidenceRef[]>([]);
   const [investigation, setInvestigation] = useState<InvestigationDto | null>(null);
   const [diagnosisFeedback, setDiagnosisFeedback] = useState<DiagnosisFeedback | null>(null);
+  // --- User Story 4: resultados e debriefing ---
+  const [debriefingOpen, setDebriefingOpen] = useState(false);
+  const [results, setResults] = useState<ResultsDto | null>(null);
+  const [resultsLocked, setResultsLocked] = useState<string | null>(null);
   const clientRef = useRef<RealtimeClient | null>(null);
 
   // Sessao existente (ex.: apos recarregar a pagina).
@@ -175,6 +183,30 @@ export function AppShell(): JSX.Element {
       })
       .catch(() => undefined);
   }, [snapshot?.matchId, snapshot?.score, snapshot?.status]);
+
+  /**
+   * Resultados/debriefing. A liberacao e SEMPRE decisao do servidor: o cliente
+   * apenas pede e trata o 403 `RESULTS_NOT_PUBLISHED` como "ainda bloqueado".
+   * Nao existe checagem local de "todas terminaram" que pudesse antecipar nada.
+   */
+  const refreshResults = useCallback(async (matchId: string) => {
+    try {
+      setResults(await apiClient.results(matchId));
+      setResultsLocked(null);
+    } catch (err) {
+      setResults(null);
+      setResultsLocked(
+        err instanceof ApiError && err.status === 403
+          ? err.message
+          : 'Resultados indisponiveis nesta sessao.',
+      );
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!debriefingOpen || !snapshot) return;
+    void refreshResults(snapshot.matchId);
+  }, [debriefingOpen, snapshot?.matchId, snapshot?.status, allFinished, refreshResults]);
 
   const selectedAsset = useMemo(
     () => snapshot?.assets.find((a) => a.assetId === selectedAssetId) ?? null,
@@ -291,6 +323,8 @@ export function AppShell(): JSX.Element {
           </>
         )}
         <MatchManagementPanel />
+        {/* Historico por equipe/sessao (US4) — visao de facilitador/admin. */}
+        <HistoryPanel />
       </main>
     );
   }
@@ -324,15 +358,31 @@ export function AppShell(): JSX.Element {
         </p>
       )}
 
-      {/* Terminal de TI: acesso ao console de SIEM da equipe (US2). */}
-      <button
-        type="button"
-        onClick={() => setSiemOpen((open) => !open)}
-        data-testid="open-siem"
-        style={{ marginBottom: 'var(--acme-gap)' }}
-      >
-        {siemOpen ? 'Fechar console do SIEM' : 'Abrir console do SIEM'}
-      </button>
+      <div style={{ display: 'flex', gap: 8, marginBottom: 'var(--acme-gap)' }}>
+        {/* Terminal de TI: acesso ao console de SIEM da equipe (US2). */}
+        <button type="button" onClick={() => setSiemOpen((open) => !open)} data-testid="open-siem">
+          {siemOpen ? 'Fechar console do SIEM' : 'Abrir console do SIEM'}
+        </button>
+
+        {/* Resultados e debriefing (US4). O botao existe sempre; o conteudo
+            depende do portao do servidor. */}
+        <button
+          type="button"
+          onClick={() => setDebriefingOpen((open) => !open)}
+          data-testid="open-debriefing"
+        >
+          {debriefingOpen ? 'Fechar resultados' : 'Resultados e debriefing'}
+        </button>
+      </div>
+
+      {debriefingOpen && (
+        <DebriefingScreen
+          results={results}
+          lockedReason={resultsLocked}
+          myRunId={snapshot.runId}
+          onClose={() => setDebriefingOpen(false)}
+        />
+      )}
 
       {siemOpen && siemPage && (
         <div style={{ display: 'grid', gap: 'var(--acme-gap)', marginBottom: 'var(--acme-gap)' }}>
