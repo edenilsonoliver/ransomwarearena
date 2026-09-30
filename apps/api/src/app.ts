@@ -26,6 +26,7 @@ import { RecoveryService } from './modules/matches/recovery-service.js';
 import { EventPublisher } from './modules/realtime/event-publisher.js';
 import { registerWebSocketGateway } from './modules/realtime/ws-gateway.js';
 import { registerAdminTeamRoutes } from './modules/teams/admin-team-routes.js';
+import { registerResultsRoutes } from './modules/results/results-routes.js';
 import { registerSiemRoutes } from './modules/siem/siem-routes.js';
 import { registerInvestigationRoutes } from './modules/investigation/investigation-routes.js';
 import { registerRunRoutes } from './modules/workstations/run-routes.js';
@@ -89,6 +90,10 @@ export async function buildApp(handle: DatabaseHandle): Promise<BuiltApp> {
   registerAdminUserRoutes(app, { handle, sessions });
   registerAdminTeamRoutes(app, { handle, sessions });
   registerFacilitatorMonitorRoutes(app, { handle, sessions });
+  // Resultados/debriefing (US4) antes das rotas de sessao: o roteador da
+  // Fastify prefere segmento estatico a parametro, mas registrar nesta ordem
+  // deixa explicito que `/matches/history` nao e um `/matches/:id`.
+  registerResultsRoutes(app, { handle, sessions });
   registerMatchRoutes(app, { handle, sessions, publisher });
   registerRunRoutes(app, { handle, sessions, publisher });
   // Rotas de investigacao da User Story 2 (somente leitura; as mutacoes passam

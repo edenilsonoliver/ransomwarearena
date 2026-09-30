@@ -233,8 +233,9 @@ describe('T089 nenhum gabarito antes do encerramento global', () => {
 
   describe('portao aberto pelo tempo comum expirado', () => {
     it('o portao abre quando o tempo comum da sessao expira (FR-015)', () => {
-      // Nenhuma equipe agiu; o relogio passa do fim da rodada e o motor aplica
-      // TIMEOUT as duas runs.
+      // Nenhuma equipe agiu; o relogio passa do fim da rodada. Sem contencao, o
+      // ERP e criptografado antes do prazo final, de modo que o motor encerra as
+      // duas runs em LOST_ERP (a derrota tem precedencia sobre o TIMEOUT).
       advanceTo(h, match, DEFAULT_CADENCE.roundDurationMs + 1_000);
       const decision = gate.evaluate(match.matchId);
       expect(decision.published).toBe(true);
@@ -243,7 +244,17 @@ describe('T089 nenhum gabarito antes do encerramento global', () => {
           .prepare('SELECT status FROM match_teams WHERE match_id = ?')
           .all(match.matchId) as { status: string }[]
       ).map((r) => r.status);
-      expect(statuses.every((s) => s === 'TIMEOUT')).toBe(true);
+      expect(statuses.every((s) => s === 'LOST_ERP' || s === 'TIMEOUT')).toBe(true);
+      expect(statuses.every((s) => s !== 'ACTIVE')).toBe(true);
+    });
+
+    it('com o tempo comum expirado o debriefing fica disponivel as duas equipes', () => {
+      advanceTo(h, match, DEFAULT_CADENCE.roundDurationMs + 1_000);
+      for (const side of ['teamA', 'teamB'] as const) {
+        const view = results.buildResults(match.matchId, match[side].runId);
+        expect(view.debriefing?.runId).toBe(match[side].runId);
+        expect(view.debriefing?.erpOutcome).toBe('ENCRYPTED');
+      }
     });
 
     it('sessao CANCELLED nao publica resultados competitivos (FR-009)', () => {

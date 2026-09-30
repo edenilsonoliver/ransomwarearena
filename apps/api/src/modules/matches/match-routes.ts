@@ -10,13 +10,12 @@ import {
   createMatchBodySchema,
   readyBodySchema,
   startMatchBodySchema,
-  type LeaderboardRow,
-  type RunStatus,
 } from '@acme/contracts';
 import type { DatabaseHandle } from '../../db/connection.js';
 import { AuthGuard } from '../identity/auth-middleware.js';
 import type { SessionService } from '../identity/session-service.js';
 import type { EventPublisher } from '../realtime/event-publisher.js';
+import { ResultsService } from '../results/results-service.js';
 import { MatchLifecycle } from './match-lifecycle.js';
 import { MatchStartService } from './match-start.js';
 import { RunRepository } from './run-repository.js';
@@ -34,6 +33,7 @@ export function registerMatchRoutes(app: FastifyInstance, deps: MatchRoutesDeps)
   const starter = new MatchStartService(deps.handle, deps.publisher);
   const repo = new RunRepository(deps.handle);
   const terminal = new TerminalResolver(deps.handle);
+  const results = new ResultsService(deps.handle);
 
   /** Sessoes visiveis ao usuario: as suas como jogador, ou as que facilita. */
   app.get('/api/matches', async (request) => {
@@ -186,39 +186,18 @@ export function registerMatchRoutes(app: FastifyInstance, deps: MatchRoutesDeps)
   /**
    * Placar durante a sessao: nome, pontos e estado geral apenas. Sem logs,
    * gabarito ou qualquer detalhe de outra equipe (FR-055).
+   *
+   * A montagem vive em `ResultsService.buildLeaderboard` (US4), que aplica a
+   * allowlist de cinco campos e o tripwire de vazamento. `resultsPublished`
+   * informa a UI se `/matches/:id/results` ja esta liberado — e um booleano
+   * sobre o ESTADO da sessao, nunca um pedaco do gabarito.
    */
   app.get('/api/matches/:id/leaderboard', async (request) => {
     guard.requireUser(request);
     const { id } = request.params as { id: string };
-
-    const rows: LeaderboardRow[] = (
-      deps.handle.db
-        .prepare(
-          `SELECT id AS runId, team_name_snapshot AS teamName, score, status
-             FROM match_teams WHERE match_id = ? ORDER BY score DESC, team_name_snapshot`,
-        )
-        .all(id) as { runId: string; teamName: string; score: number; status: RunStatus }[]
-    ).map((r) => ({
-      runId: r.runId,
-      teamName: r.teamName,
-      score: r.score,
-      status: r.status,
-      lostAssetsCount: (
-        deps.handle.db
-          .prepare(
-            `SELECT COUNT(*) AS c FROM assets
-              WHERE run_id = ? AND condition = 'ENCRYPTED' AND role IN ('BUSINESS_PC','ERP')`,
-          )
-          .get(r.runId) as { c: number }
-      ).c,
-    }));
-
-    return {
-      matchId: id,
-      allRunsFinished: terminal.allRunsFinished(id),
-      rows,
-    };
+    return results.buildLeaderboard(id);
   });
 
   void repo;
+  void terminal;
 }
