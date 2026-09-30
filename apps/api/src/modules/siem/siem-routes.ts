@@ -258,8 +258,15 @@ export function registerSiemRoutes(app: FastifyInstance, deps: SiemRoutesDeps): 
 
       const q = request.query as LogFilters & { page?: number };
       const { page, ...filters } = q;
-      const result = siem.query(runId, filters, page === undefined ? 0 : page - 1);
-      return { ...result, facets: siem.facets(runId) };
+      // A rota fala em paginas de base 1 (contrato publico); o servico usa base 0.
+      const requestedPage = page === undefined ? 1 : page;
+      const result = siem.query(runId, filters, requestedPage - 1);
+      return {
+        ...result,
+        // Devolve a pagina como o chamador a pediu, nao o indice interno.
+        page: result.page + 1,
+        facets: siem.facets(runId),
+      };
     },
   );
 }
