@@ -13,7 +13,13 @@ import type {
   PublicVirtualFile,
   RunSnapshot,
 } from '@acme/contracts';
-import { apiClient, newCommandId } from '../services/api-client.js';
+import {
+  apiClient,
+  newCommandId,
+  type InvestigationDto,
+  type SiemLogQuery,
+  type SiemLogsPage,
+} from '../services/api-client.js';
 import { RealtimeClient, type ConnectionState } from '../services/realtime-client.js';
 import { OfficeMap } from '../features/map/OfficeMap.js';
 import { DesktopWindow } from '../features/workstation/DesktopWindow.js';
@@ -24,6 +30,12 @@ import { UserAdminPanel } from '../features/admin/UserAdminPanel.js';
 import { TeamAdminPanel } from '../features/admin/TeamAdminPanel.js';
 import { MatchManagementPanel } from '../features/admin/MatchManagementPanel.js';
 import { LobbyScreen } from '../features/lobby/LobbyScreen.js';
+import { SiemConsole, type SiemFilters } from '../features/siem/SiemConsole.js';
+import {
+  DiagnosisForm,
+  type DiagnosisFeedback,
+  type EvidenceRef,
+} from '../features/investigation/DiagnosisForm.js';
 
 /**
  * Telas do fluxo de entrada (T085-T087):
@@ -54,6 +66,14 @@ export function AppShell(): JSX.Element {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [lobbyMatchId, setLobbyMatchId] = useState<string | null>(null);
+  // --- User Story 2: console do SIEM e diagnostico ---
+  const [siemOpen, setSiemOpen] = useState(false);
+  const [siemPage, setSiemPage] = useState<SiemLogsPage | null>(null);
+  const [siemFilters, setSiemFilters] = useState<SiemFilters>({});
+  const [siemPageNumber, setSiemPageNumber] = useState(1);
+  const [evidence, setEvidence] = useState<EvidenceRef[]>([]);
+  const [investigation, setInvestigation] = useState<InvestigationDto | null>(null);
+  const [diagnosisFeedback, setDiagnosisFeedback] = useState<DiagnosisFeedback | null>(null);
   const clientRef = useRef<RealtimeClient | null>(null);
 
   // Sessao existente (ex.: apos recarregar a pagina).
@@ -173,6 +193,26 @@ export function AppShell(): JSX.Element {
       .catch(() => setFiles([]));
   }, [runId, selectedAsset?.assetId, selectedAsset?.fileCount, selectedAsset?.condition]);
 
+  /** Recarrega a pagina atual de logs do SIEM com os filtros vigentes. */
+  const refreshLogs = useCallback(async () => {
+    if (!runId) return;
+    const query: SiemLogQuery = { ...siemFilters, page: siemPageNumber };
+    const page = await apiClient.logs(runId, query);
+    setSiemPage(page);
+  }, [runId, siemFilters, siemPageNumber]);
+
+  const refreshInvestigation = useCallback(async () => {
+    if (!runId) return;
+    setInvestigation(await apiClient.investigation(runId));
+  }, [runId]);
+
+  // Abre o SIEM: primeira carga de logs e do painel de investigacao.
+  useEffect(() => {
+    if (!siemOpen || !runId) return;
+    void refreshLogs().catch(() => setSiemPage(null));
+    void refreshInvestigation().catch(() => setInvestigation(null));
+  }, [siemOpen, runId, refreshLogs, refreshInvestigation]);
+
   /** Envia um comando; o `commandId` e estavel para permitir retry idempotente. */
   const sendCommand = useCallback(
     async (
@@ -282,6 +322,107 @@ export function AppShell(): JSX.Element {
         <p className="acme-panel" role="status" data-testid="run-notice">
           {notice}
         </p>
+      )}
+
+      {/* Terminal de TI: acesso ao console de SIEM da equipe (US2). */}
+      <button
+        type="button"
+        onClick={() => setSiemOpen((open) => !open)}
+        data-testid="open-siem"
+        style={{ marginBottom: 'var(--acme-gap)' }}
+      >
+        {siemOpen ? 'Fechar console do SIEM' : 'Abrir console do SIEM'}
+      </button>
+
+      {siemOpen && siemPage && (
+        <div style={{ display: 'grid', gap: 'var(--acme-gap)', marginBottom: 'var(--acme-gap)' }}>
+          <SiemConsole
+            assets={snapshot.assets}
+            rows={siemPage.rows}
+            total={siemPage.total}
+            page={siemPageNumber}
+            pageSize={siemPage.pageSize}
+            hasMore={siemPage.hasMore}
+            eventTypes={siemPage.facets.eventTypes}
+            filters={siemFilters}
+            selectedEvidenceIds={evidence.map((e) => e.logId)}
+            busy={busy}
+            onFiltersChange={setSiemFilters}
+            onApplyFilters={() => {
+              setSiemPageNumber(1);
+              void refreshLogs().catch(() => undefined);
+            }}
+            onClearFilters={() => {
+              setSiemFilters({});
+              setSiemPageNumber(1);
+              void apiClient
+                .logs(snapshot.runId, { page: 1 })
+                .then(setSiemPage)
+                .catch(() => undefined);
+            }}
+            onPageChange={(next) => {
+              setSiemPageNumber(next);
+              void apiClient
+                .logs(snapshot.runId, { ...siemFilters, page: next })
+                .then(setSiemPage)
+                .catch(() => undefined);
+            }}
+            onToggleEvidence={(logId) => {
+              const row = siemPage.rows.find((r) => r.logId === logId);
+              setEvidence((current) =>
+                current.some((e) => e.logId === logId)
+                  ? current.filter((e) => e.logId !== logId)
+                  : row
+                    ? [
+                        ...current,
+                        {
+                          logId,
+                          source: row.source,
+                          hostname: row.hostname,
+                          eventType: row.eventType,
+                        },
+                      ]
+                    : current,
+              );
+            }}
+          />
+
+          <DiagnosisForm
+            assets={snapshot.assets}
+            evidence={evidence}
+            attemptsUsed={investigation?.attemptsUsed ?? 0}
+            attemptsRemaining={investigation?.attemptsRemaining ?? 3}
+            maxAttempts={investigation?.maxAttempts ?? 3}
+            cooldownUntilGameMs={investigation?.cooldownUntilGameMs ?? null}
+            gameTimeMs={syncedGameTimeMs}
+            solved={investigation?.solved ?? false}
+            busy={busy}
+            feedback={diagnosisFeedback}
+            onRemoveEvidence={(logId) =>
+              setEvidence((current) => current.filter((e) => e.logId !== logId))
+            }
+            onSubmit={(input) => {
+              void sendCommand({
+                commandId: newCommandId(),
+                type: 'SUBMIT_DIAGNOSIS',
+                payload: {
+                  patientZeroAssetId: input.patientZeroAssetId,
+                  vector: input.vector,
+                  evidenceIds: input.evidenceIds,
+                  justification: input.justification,
+                  fictionalUser: input.fictionalUser,
+                },
+              }).then((r) => {
+                // O feedback exibido e SEMPRE o do servidor (FR-050).
+                setDiagnosisFeedback({
+                  result: r.ok ? 'DIAGNOSIS_CORRECT' : 'DIAGNOSIS_INCORRECT',
+                  message: r.message,
+                });
+                void refreshInvestigation().catch(() => undefined);
+              });
+            }}
+          />
+        </div>
       )}
 
       <div

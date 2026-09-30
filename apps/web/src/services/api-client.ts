@@ -76,6 +76,53 @@ export interface MonitorView {
   lobby: { teamId: string; teamName: string; members: MonitorParticipant[] }[];
 }
 
+/** Linha de log do SIEM — espelha o DTO com allowlist do servidor. */
+export interface SiemLogDto {
+  logId: string;
+  assetId: string;
+  hostname: string;
+  timestampUtc: string;
+  source: string;
+  eventType: string;
+  summary: string;
+  structured: Record<string, string>;
+}
+
+export interface SiemLogsPage {
+  rows: SiemLogDto[];
+  total: number;
+  page: number;
+  pageSize: number;
+  hasMore: boolean;
+  facets: { sources: string[]; eventTypes: string[] };
+}
+
+export interface SiemLogQuery {
+  assetId?: string;
+  user?: string;
+  ip?: string;
+  source?: string;
+  eventType?: string;
+  text?: string;
+  fromGameMs?: number;
+  toGameMs?: number;
+  /** Pagina em base 1, como o contrato da rota espera. */
+  page?: number;
+}
+
+/** Painel de investigacao da propria equipe — nunca contem gabarito. */
+export interface InvestigationDto {
+  runId: string;
+  draft: unknown;
+  revision: number;
+  updatedAtGameMs: number;
+  attemptsUsed: number;
+  attemptsRemaining: number;
+  maxAttempts: number;
+  cooldownUntilGameMs: number | null;
+  solved: boolean;
+}
+
 export const CSRF_HEADER = 'x-acme-csrf';
 const CSRF_COOKIE = 'acme_csrf';
 
@@ -160,6 +207,20 @@ export const apiClient = {
       method: 'POST',
       body: JSON.stringify(envelope),
     });
+  },
+
+  /** Logs do SIEM da propria equipe, com filtros e paginacao de 50 linhas. */
+  logs(runId: string, query: SiemLogQuery = {}): Promise<SiemLogsPage> {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(query)) {
+      if (value !== undefined && value !== '') params.set(key, String(value));
+    }
+    const qs = params.toString();
+    return request(`/runs/${encodeURIComponent(runId)}/logs${qs ? `?${qs}` : ''}`);
+  },
+
+  investigation(runId: string): Promise<InvestigationDto> {
+    return request(`/runs/${encodeURIComponent(runId)}/investigation`);
   },
 
   leaderboard(

@@ -168,8 +168,8 @@ Conforme `plan.md` (Web application / monólito modular):
 - [X] T072 [US2] Implementar rota `GET /runs/:runId/logs` com filtros (intervalo, host, usuário, IP, fonte, categoria, texto), busca textual parametrizada (sem SQL livre), ordenação temporal e paginação de 50 linhas em `apps/api/src/modules/siem/siem-routes.ts` (depende de T015).
 - [X] T073 [US2] Implementar `investigation_drafts` compartilhado com debounce e revisão própria (`SAVE_INVESTIGATION_DRAFT`) em `apps/api/src/modules/investigation/draft-service.ts`.
 - [X] T074 [US2] Implementar handler `SUBMIT_DIAGNOSIS`: validação de paciente zero + vetor contra o gabarito privado, verificação de pertencimento das evidências à rodada, cooldown de 60s entre erros, limite de 3 tentativas por equipe, concessão de 500 pontos uma única vez em `apps/api/src/modules/investigation/diagnosis-handler.ts` (depende de T024, T030).
-- [ ] T075 [P] [US2] Implementar UI do console de SIEM (tabela paginada, filtros, painel de detalhes, seleção de evidências por ID) em `apps/web/src/features/siem/SiemConsole.tsx`.
-- [ ] T076 [P] [US2] Implementar UI do formulário de diagnóstico (paciente zero, vetor, usuário fictício, evidências vinculadas, justificativa até 1.000 caracteres, feedback genérico de erro) em `apps/web/src/features/investigation/DiagnosisForm.tsx`.
+- [X] T075 [P] [US2] Implementar UI do console de SIEM (tabela paginada, filtros, painel de detalhes, seleção de evidências por ID) em `apps/web/src/features/siem/SiemConsole.tsx`.
+- [X] T076 [P] [US2] Implementar UI do formulário de diagnóstico (paciente zero, vetor, usuário fictício, evidências vinculadas, justificativa até 1.000 caracteres, feedback genérico de erro) em `apps/web/src/features/investigation/DiagnosisForm.tsx`.
 
 **Checkpoint**: User Stories 1 e 2 funcionam de forma independente e combinada (bônus de diagnóstico + vitória por proteção somam corretamente).
 
