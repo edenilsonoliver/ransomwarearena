@@ -20,6 +20,8 @@ import { ClockService } from './clock-service.js';
 import { CommandIdempotency, hashCommandPayload } from './command-idempotency.js';
 import { RunRepository, type PersistedEvent } from './run-repository.js';
 import { FirewallService } from '../firewall/firewall-block-handler.js';
+import { DraftService } from '../investigation/draft-service.js';
+import { DiagnosisHandler } from '../investigation/diagnosis-handler.js';
 
 export interface DispatchContext {
   runId: string;
@@ -47,7 +49,8 @@ function toEngineCommand(envelope: CommandEnvelope): EngineCommand {
     case 'CREATE_FILE':
       return { type: 'CREATE_FILE', ...base, name: envelope.payload.name };
     default:
-      // SAVE_INVESTIGATION_DRAFT e SUBMIT_DIAGNOSIS pertencem a User Story 2.
+      // SAVE_INVESTIGATION_DRAFT e SUBMIT_DIAGNOSIS nao passam pelo motor puro:
+      // sao tratados em modulos proprios, antes desta traducao.
       throw new HttpError(
         400,
         'COMMAND_NOT_SUPPORTED',
@@ -61,6 +64,8 @@ export class CommandDispatcher {
   private readonly idempotency: CommandIdempotency;
   private readonly clock: ClockService;
   private readonly firewall: FirewallService;
+  private readonly drafts: DraftService;
+  private readonly diagnosis: DiagnosisHandler;
 
   constructor(
     private readonly handle: DatabaseHandle,
@@ -70,6 +75,8 @@ export class CommandDispatcher {
     this.idempotency = new CommandIdempotency(handle);
     this.clock = new ClockService(handle);
     this.firewall = new FirewallService(handle);
+    this.drafts = new DraftService(handle);
+    this.diagnosis = new DiagnosisHandler(handle);
   }
 
   dispatch(envelope: CommandEnvelope, ctx: DispatchContext): CommandReceipt {
@@ -78,8 +85,6 @@ export class CommandDispatcher {
     // 1. Retry identico devolve o recibo original — inclusive apos o fim da run.
     const existing = this.idempotency.findExisting(ctx.runId, envelope.commandId, payloadHash);
     if (existing) return existing;
-
-    const command = toEngineCommand(envelope);
 
     // A sessao precisa estar RUNNING para aceitar acoes de jogo.
     const matchStatus = this.clock.status(ctx.matchId);
@@ -90,6 +95,17 @@ export class CommandDispatcher {
         matchStatus === 'PAUSED' ? 'Sessao pausada.' : 'Sessao nao esta em execucao.',
       );
     }
+
+    // Comandos de investigacao (US2) reusam o MESMO envelope idempotente, mas
+    // nao alteram o estado deterministico do motor — tem caminho proprio.
+    if (envelope.type === 'SAVE_INVESTIGATION_DRAFT') {
+      return this.dispatchDraft(envelope, ctx, payloadHash);
+    }
+    if (envelope.type === 'SUBMIT_DIAGNOSIS') {
+      return this.dispatchDiagnosis(envelope, ctx, payloadHash);
+    }
+
+    const command = toEngineCommand(envelope);
 
     let committed: PersistedEvent[] = [];
     let receipt: CommandReceipt;
@@ -153,6 +169,122 @@ export class CommandDispatcher {
     this.publisher.publishCommitted(committed);
 
     // `receipt` e sempre atribuido dentro da transacao (ou ela lanca).
+    return receipt!;
+  }
+
+  /**
+   * `SAVE_INVESTIGATION_DRAFT` — rascunho compartilhado da equipe (T073).
+   * Mesma transacao curta: grava rascunho, evento e recibo.
+   */
+  private dispatchDraft(
+    envelope: CommandEnvelope & { type: 'SAVE_INVESTIGATION_DRAFT' },
+    ctx: DispatchContext,
+    payloadHash: string,
+  ): CommandReceipt {
+    let committed: PersistedEvent[] = [];
+    let receipt: CommandReceipt;
+
+    this.handle.transaction(() => {
+      const gameTimeMs = this.clock.gameTimeMs(ctx.matchId);
+      const revision = this.drafts.save(
+        ctx.runId,
+        ctx.actorId,
+        envelope.payload.draft,
+        gameTimeMs,
+      );
+
+      // O evento carrega APENAS a revisao (realtime-events.md): o conteudo do
+      // rascunho e buscado por HTTP, no canal da propria equipe.
+      committed = this.repo.appendDomainEvents(ctx.runId, [
+        { type: 'INVESTIGATION_UPDATED', gameTimeMs, payload: { revision } },
+      ]);
+
+      receipt = {
+        accepted: true,
+        commandId: envelope.commandId,
+        result: 'DRAFT_SAVED',
+        pointsAwarded: 0,
+        sequence: this.repo.currentSequence(ctx.runId),
+      };
+
+      this.idempotency.store(ctx.runId, ctx.actorId, envelope.commandId, payloadHash, receipt);
+      this.clock.checkpoint(ctx.matchId);
+    });
+
+    this.publisher.publishCommitted(committed);
+    return receipt!;
+  }
+
+  /**
+   * `SUBMIT_DIAGNOSIS` — tentativa formal (T074).
+   *
+   * O acerto concede 500 pontos via `score_events` com `dedup_key` fixa, o que
+   * garante "uma unica vez por equipe/rodada" pela propria UNIQUE do schema.
+   * O envio nao encerra a rodada (FR-051).
+   */
+  private dispatchDiagnosis(
+    envelope: CommandEnvelope & { type: 'SUBMIT_DIAGNOSIS' },
+    ctx: DispatchContext,
+    payloadHash: string,
+  ): CommandReceipt {
+    let committed: PersistedEvent[] = [];
+    let receipt: CommandReceipt;
+
+    this.handle.transaction(() => {
+      const gameTimeMs = this.clock.gameTimeMs(ctx.matchId);
+      const outcome = this.diagnosis.submit({
+        runId: ctx.runId,
+        actorId: ctx.actorId,
+        payload: envelope.payload,
+        gameTimeMs,
+      });
+
+      // Pontuacao contabil idempotente (nada a inserir em rejeicao ou repeticao).
+      this.repo.appendScoreEvents(ctx.runId, outcome.scores, ctx.actorId);
+
+      const events: PersistedEvent[] = [];
+      if (outcome.scores.length > 0) {
+        const newScore = this.repo.projectScore(ctx.runId);
+        this.handle.db
+          .prepare('UPDATE match_teams SET score = ?, revision = revision + 1 WHERE id = ?')
+          .run(newScore, ctx.runId);
+        events.push(
+          ...this.repo.appendDomainEvents(ctx.runId, [
+            {
+              type: 'SCORE_CHANGED',
+              gameTimeMs,
+              payload: {
+                newScore,
+                delta: outcome.pointsAwarded,
+                reason: 'DIAGNOSIS_CORRECT',
+              },
+            },
+          ]),
+        );
+      }
+
+      // `DIAGNOSIS_RESULT` vai somente ao canal da equipe autora.
+      events.push(
+        ...this.repo.appendDomainEvents(ctx.runId, [
+          { type: 'DIAGNOSIS_RESULT', gameTimeMs, payload: outcome.eventPayload },
+        ]),
+      );
+      committed = events;
+
+      receipt = {
+        accepted: outcome.accepted,
+        commandId: envelope.commandId,
+        result: outcome.result,
+        pointsAwarded: outcome.pointsAwarded,
+        sequence: this.repo.currentSequence(ctx.runId),
+        message: outcome.message,
+      };
+
+      this.idempotency.store(ctx.runId, ctx.actorId, envelope.commandId, payloadHash, receipt);
+      this.clock.checkpoint(ctx.matchId);
+    });
+
+    this.publisher.publishCommitted(committed);
     return receipt!;
   }
 

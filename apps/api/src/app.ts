@@ -26,6 +26,8 @@ import { RecoveryService } from './modules/matches/recovery-service.js';
 import { EventPublisher } from './modules/realtime/event-publisher.js';
 import { registerWebSocketGateway } from './modules/realtime/ws-gateway.js';
 import { registerAdminTeamRoutes } from './modules/teams/admin-team-routes.js';
+import { registerSiemRoutes } from './modules/siem/siem-routes.js';
+import { registerInvestigationRoutes } from './modules/investigation/investigation-routes.js';
 import { registerRunRoutes } from './modules/workstations/run-routes.js';
 
 export interface BuiltApp {
@@ -89,6 +91,10 @@ export async function buildApp(handle: DatabaseHandle): Promise<BuiltApp> {
   registerFacilitatorMonitorRoutes(app, { handle, sessions });
   registerMatchRoutes(app, { handle, sessions, publisher });
   registerRunRoutes(app, { handle, sessions, publisher });
+  // Rotas de investigacao da User Story 2 (somente leitura; as mutacoes passam
+  // pelo envelope idempotente de comandos).
+  registerSiemRoutes(app, { handle, sessions });
+  registerInvestigationRoutes(app, { handle, sessions });
   registerWebSocketGateway(app, { handle, sessions, publisher });
 
   app.get('/api/health', async () => ({ status: 'ok' }));

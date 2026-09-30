@@ -16,6 +16,8 @@ import { randomUUID } from 'node:crypto';
 import type { DatabaseHandle } from '../../db/connection.js';
 import { planInitialSchedule } from '../../engine/attack-schedule.js';
 import { generatePrivateScenario } from '../../scenarios/scenario-generator.js';
+import { generateSiemLogs } from '../../scenarios/siem-log-generator.js';
+import { persistSiemLogs } from '../../scenarios/siem-persistence.js';
 import { initializeAssets, seedVirtualFiles } from '../workstations/asset-initializer.js';
 import { HttpError } from '../identity/auth-middleware.js';
 import { TeamsService } from '../teams/teams-service.js';
@@ -147,6 +149,24 @@ export class MatchStartService {
           assets,
           scenario.patientZeroAssetId,
           scenario.truth.protectionMarker,
+        );
+
+        // 5b. Eventos sinteticos do SIEM (T070). Gerados AQUI, no inicio, para
+        // que toda pista essencial exista desde o instante zero (FR-043); a
+        // entrega ao cliente e limitada por `available_at_game_ms`.
+        const cadenceForLogs = this.repo.cadenceForMatch(matchId);
+        persistSiemLogs(
+          this.handle,
+          generateSiemLogs({
+            runId,
+            seed: scenario.seed,
+            vector: scenario.vector,
+            patientZeroAssetId: scenario.patientZeroAssetId,
+            protectionMarker: scenario.truth.protectionMarker,
+            targetOrder: scenario.targetOrder,
+            assets,
+            cadence: cadenceForLogs,
+          }),
         );
 
         // 6. Fila de alertas dos 9 PCs vulneraveis + timeout da rodada.

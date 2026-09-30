@@ -157,17 +157,17 @@ Conforme `plan.md` (Web application / monólito modular):
 
 ### Tests for User Story 2
 
-- [ ] T067 [P] [US2] Teste de unidade da geração de cadeia causal por vetor (phishing/pendrive/software pirata), garantindo pistas essenciais presentes e cadeia única sem segunda intrusão plausível, em `tests/unit/scenarios/causal-chain.test.ts`.
-- [ ] T068 [P] [US2] Teste de integração do formulário de diagnóstico: acerto concede 500 pontos uma vez; erro aplica cooldown de 60s e limite de 3 tentativas sem revelar campo errado, em `tests/integration/investigation/diagnosis.test.ts`.
-- [ ] T069 [P] [US2] Teste E2E Playwright cobrindo filtragem no SIEM, seleção de evidências e envio de diagnóstico correto e incorreto (Cenário 6 de `quickstart.md`) em `tests/e2e/siem-investigation.spec.ts`.
+- [X] T067 [P] [US2] Teste de unidade da geração de cadeia causal por vetor (phishing/pendrive/software pirata), garantindo pistas essenciais presentes e cadeia única sem segunda intrusão plausível, em `tests/unit/scenarios/causal-chain.test.ts`.
+- [X] T068 [P] [US2] Teste de integração do formulário de diagnóstico: acerto concede 500 pontos uma vez; erro aplica cooldown de 60s e limite de 3 tentativas sem revelar campo errado, em `tests/integration/investigation/diagnosis.test.ts`.
+- [X] T069 [P] [US2] Teste E2E Playwright cobrindo filtragem no SIEM, seleção de evidências e envio de diagnóstico correto e incorreto (Cenário 6 de `quickstart.md`) em `tests/e2e/siem-investigation.spec.ts`.
 
 ### Implementation for User Story 2
 
-- [ ] T070 [US2] Implementar gerador de eventos sintéticos do SIEM (250–400 eventos por rodada, ruído equilibrado nos três canais, cadeia causal obrigatória: ação inicial → execução de artefato → distribuição → consulta ao marcador → ausência de alteração de documentos no paciente zero → ausência do marcador nos demais hosts) em `apps/api/src/scenarios/siem-log-generator.ts` (depende de T048).
-- [ ] T071 [US2] Implementar as três famílias de cenário (phishing, pendrive, software pirata) com cadeia decisiva única e eventos benignos dos três canais em `apps/api/src/scenarios/vector-templates.ts` (depende de T070).
-- [ ] T072 [US2] Implementar rota `GET /runs/:runId/logs` com filtros (intervalo, host, usuário, IP, fonte, categoria, texto), busca textual parametrizada (sem SQL livre), ordenação temporal e paginação de 50 linhas em `apps/api/src/modules/siem/siem-routes.ts` (depende de T015).
-- [ ] T073 [US2] Implementar `investigation_drafts` compartilhado com debounce e revisão própria (`SAVE_INVESTIGATION_DRAFT`) em `apps/api/src/modules/investigation/draft-service.ts`.
-- [ ] T074 [US2] Implementar handler `SUBMIT_DIAGNOSIS`: validação de paciente zero + vetor contra o gabarito privado, verificação de pertencimento das evidências à rodada, cooldown de 60s entre erros, limite de 3 tentativas por equipe, concessão de 500 pontos uma única vez em `apps/api/src/modules/investigation/diagnosis-handler.ts` (depende de T024, T030).
+- [X] T070 [US2] Implementar gerador de eventos sintéticos do SIEM (250–400 eventos por rodada, ruído equilibrado nos três canais, cadeia causal obrigatória: ação inicial → execução de artefato → distribuição → consulta ao marcador → ausência de alteração de documentos no paciente zero → ausência do marcador nos demais hosts) em `apps/api/src/scenarios/siem-log-generator.ts` (depende de T048).
+- [X] T071 [US2] Implementar as três famílias de cenário (phishing, pendrive, software pirata) com cadeia decisiva única e eventos benignos dos três canais em `apps/api/src/scenarios/vector-templates.ts` (depende de T070).
+- [X] T072 [US2] Implementar rota `GET /runs/:runId/logs` com filtros (intervalo, host, usuário, IP, fonte, categoria, texto), busca textual parametrizada (sem SQL livre), ordenação temporal e paginação de 50 linhas em `apps/api/src/modules/siem/siem-routes.ts` (depende de T015).
+- [X] T073 [US2] Implementar `investigation_drafts` compartilhado com debounce e revisão própria (`SAVE_INVESTIGATION_DRAFT`) em `apps/api/src/modules/investigation/draft-service.ts`.
+- [X] T074 [US2] Implementar handler `SUBMIT_DIAGNOSIS`: validação de paciente zero + vetor contra o gabarito privado, verificação de pertencimento das evidências à rodada, cooldown de 60s entre erros, limite de 3 tentativas por equipe, concessão de 500 pontos uma única vez em `apps/api/src/modules/investigation/diagnosis-handler.ts` (depende de T024, T030).
 - [ ] T075 [P] [US2] Implementar UI do console de SIEM (tabela paginada, filtros, painel de detalhes, seleção de evidências por ID) em `apps/web/src/features/siem/SiemConsole.tsx`.
 - [ ] T076 [P] [US2] Implementar UI do formulário de diagnóstico (paciente zero, vetor, usuário fictício, evidências vinculadas, justificativa até 1.000 caracteres, feedback genérico de erro) em `apps/web/src/features/investigation/DiagnosisForm.tsx`.
 
