@@ -362,10 +362,38 @@ describe('T112 auditoria final: nenhuma rota publica vaza gabarito', () => {
     assertClean('admin/teams', teams.json());
   });
 
-  it('o bundle de producao do frontend nao contem nenhuma chave de gabarito', async () => {
+  it('o bundle de producao do frontend nao contem nenhuma chave PURAMENTE privada do servidor', async () => {
     // Complementa a varredura de runtime: confirma que o texto estatico do
     // bundle (apps/web/dist) tambem nao reintroduz um vazamento por constante
     // de string compartilhada incorretamente entre backend e frontend.
+    //
+    // IMPORTANTE: `patientZeroAssetId` e `vector` SAO esperados no bundle —
+    // sao os nomes de campo do PAYLOAD que o jogador preenche e envia no
+    // formulario de diagnostico (`SUBMIT_DIAGNOSIS`, packages/contracts/src/
+    // commands.ts). O jogador precisa poder digitar seu PALPITE; o que nunca
+    // pode acontecer e o SERVIDOR devolver esses campos preenchidos com a
+    // resposta certa antes de o jogador acertar — isso ja e coberto pela
+    // varredura de runtime no teste acima (assertClean em todas as rotas).
+    // Aqui so verificamos as chaves que sao EXCLUSIVAMENTE privadas do motor
+    // e nunca deveriam ser conhecidas pelo cliente de forma alguma, nem como
+    // nome de campo de payload de comando.
+    const SERVER_ONLY_KEYS = [
+      'seed',
+      'targetOrder',
+      'target_order_json',
+      'truth',
+      'truth_json',
+      'isWinningFile',
+      'protectionMarkerName',
+      'scheduledEvents',
+      'passwordHash',
+      'password_hash',
+      'tokenHash',
+      'token_hash',
+      'dedupKey',
+      'dedup_key',
+      'chainLink',
+    ];
     const { existsSync, readdirSync, readFileSync } = await import('node:fs');
     const { join: joinPath } = await import('node:path');
     const distDir = joinPath(process.cwd(), 'apps/web/dist');
@@ -379,10 +407,13 @@ describe('T112 auditoria final: nenhuma rota publica vaza gabarito', () => {
     const jsFiles = existsSync(assetsDir)
       ? readdirSync(assetsDir).filter((f) => f.endsWith('.js'))
       : [];
+    expect(jsFiles.length, 'build de producao presente mas sem arquivo .js').toBeGreaterThan(0);
     for (const file of jsFiles) {
       const content = readFileSync(joinPath(assetsDir, file), 'utf8');
-      for (const key of FORBIDDEN_KEYS) {
-        expect(content.includes(key), `bundle ${file} contem a chave "${key}"`).toBe(false);
+      for (const key of SERVER_ONLY_KEYS) {
+        expect(content.includes(key), `bundle ${file} contem a chave exclusiva do servidor "${key}"`).toBe(
+          false,
+        );
       }
     }
   });

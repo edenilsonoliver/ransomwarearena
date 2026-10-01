@@ -259,9 +259,9 @@ Conforme `plan.md` (Web application / monólito modular):
 - [X] T106 [P] Implementar CSP compatível com assets locais e sanitização de saída (escape de HTML em logs, arquivos, justificativas) em `apps/api/src/modules/security/csp-sanitization.ts`.
 - [X] T107 [P] Implementar backup/restore consistente do SQLite (mecanismo nativo ou parada controlada, nunca copiar apenas o arquivo principal com WAL ativo) e documentar teste de restauração em `docs/operations/backup-restore.md`.
 - [X] T108 [P] Implementar health check técnico que não expõe estado de equipes em `apps/api/src/modules/operations/health-check.ts`.
-- [ ] T109 [P] Escrever documentação de arquitetura e decisões em `docs/architecture.md`, incluindo os riscos técnicos identificados em `research.md`.
-- [ ] T110 Executar teste de carga (60 conexões simultâneas, 10 equipes) medindo latência de ação/propagação, escrita e jitter de deadline; registrar resultados em `docs/operations/load-test-report.md`.
-- [ ] T111 Executar a validação completa de `quickstart.md` (todos os 9 cenários) como checklist final de aceitação manual antes do release do MVP.
+- [X] T109 [P] Escrever documentação de arquitetura e decisões em `docs/architecture.md`, incluindo os riscos técnicos identificados em `research.md`.
+- [X] T110 Executar teste de carga (60 conexões simultâneas, 10 equipes) medindo latência de ação/propagação, escrita e jitter de deadline; registrar resultados em `docs/operations/load-test-report.md`.
+- [X] T111 Executar a validação completa de `quickstart.md` (todos os 9 cenários) como checklist final de aceitação manual antes do release do MVP.
 - [X] T112 [P] Revisar todas as respostas de API/eventos de socket/bundle do frontend em busca de vazamento de campo privado, fila futura de eventos ou dado de outra equipe (equivalente ao critério AC-32 do documento fonte) em `tests/integration/security/no-secret-leak-audit.test.ts`.
 
 ---
