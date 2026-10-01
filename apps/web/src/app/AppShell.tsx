@@ -40,6 +40,11 @@ import {
   type DiagnosisFeedback,
   type EvidenceRef,
 } from '../features/investigation/DiagnosisForm.js';
+import { HelpButton } from '../features/hud/HelpButton.js';
+import { RulesModal } from '../features/lobby/RulesModal.js';
+import { ResponsiveLayout } from './ResponsiveLayout.js';
+import { initMotionPreferences } from '../design/motion-preferences.js';
+import { effectForEvent, soundSystem } from '../design/sound-system.js';
 
 /**
  * Telas do fluxo de entrada (T085-T087):
@@ -82,7 +87,19 @@ export function AppShell(): JSX.Element {
   const [debriefingOpen, setDebriefingOpen] = useState(false);
   const [results, setResults] = useState<ResultsDto | null>(null);
   const [resultsLocked, setResultsLocked] = useState<string | null>(null);
+  // --- User Story 5: modal obrigatorio e preferencias ---
+  /**
+   * Entrada direta na tela de jogo (entrante tardio ou recarregamento): o modal
+   * obrigatorio tambem aparece aqui, com aviso de tempo em andamento (FR-012).
+   * Reabrir depois e pelo botao "Ajuda" do HUD, que nunca pausa o relogio.
+   */
+  const [gameRulesOpen, setGameRulesOpen] = useState(false);
+  const rulesAckedRunRef = useRef<string | null>(null);
   const clientRef = useRef<RealtimeClient | null>(null);
+
+  // T102: aplica a preferencia de movimento (sistema + escolha do jogador) na
+  // carga e acompanha mudancas do sistema operacional.
+  useEffect(() => initMotionPreferences(), []);
 
   // Sessao existente (ex.: apos recarregar a pagina).
   useEffect(() => {
@@ -124,6 +141,18 @@ export function AppShell(): JSX.Element {
 
   const handleEvent = useCallback(
     (event: AnyDomainEvent) => {
+      /*
+       * T103: feedback sonoro dos eventos principais (FR-061). A deduplicacao e
+       * pelo `eventId` do dominio, o mesmo identificador que o cliente de tempo
+       * real usa para ignorar reentregas: reconectar nao repete som. O som e
+       * sempre redundante ao texto/estado que aparece na tela.
+       *
+       * `FILE_CREATED` nao tem efeito por design: sonorizar cada arquivo criado
+       * entregaria o marcador de protecao (secao 13.4).
+       */
+      const effect = effectForEvent(event.type, event.payload as { status?: string } | undefined);
+      if (effect) soundSystem.play(effect, event.eventId);
+
       switch (event.type) {
         case 'CLOCK_SYNC': {
           const payload = event.payload as { gameTimeMs: number; matchPaused: boolean };
@@ -151,6 +180,36 @@ export function AppShell(): JSX.Element {
     },
     [refreshSnapshot],
   );
+
+  /**
+   * FR-057/FR-012: ao abrir a tela de jogo sem ter lido as regras nesta sessao,
+   * o modal obrigatorio aparece com aviso de tempo em andamento. A marca e por
+   * run, e nao global, para nao suprimir o modal de uma sessao seguinte.
+   */
+  useEffect(() => {
+    if (screen !== 'game' || !runId) return;
+    if (rulesAckedRunRef.current === runId) return;
+    let seen = false;
+    try {
+      seen = globalThis.localStorage?.getItem(`acme.rulesSeenRun.${runId}`) === 'true';
+    } catch {
+      seen = false;
+    }
+    if (seen) rulesAckedRunRef.current = runId;
+    else setGameRulesOpen(true);
+  }, [screen, runId]);
+
+  const acknowledgeGameRules = useCallback(() => {
+    if (runId) {
+      rulesAckedRunRef.current = runId;
+      try {
+        globalThis.localStorage?.setItem(`acme.rulesSeenRun.${runId}`, 'true');
+      } catch {
+        // Sem armazenamento o modal reabre no proximo carregamento: conservador.
+      }
+    }
+    setGameRulesOpen(false);
+  }, [runId]);
 
   // Conexao de tempo real com reconexao e deduplicacao.
   useEffect(() => {
@@ -358,7 +417,7 @@ export function AppShell(): JSX.Element {
         </p>
       )}
 
-      <div style={{ display: 'flex', gap: 8, marginBottom: 'var(--acme-gap)' }}>
+      <div style={{ display: 'flex', gap: 8, marginBottom: 'var(--acme-gap)', flexWrap: 'wrap' }}>
         {/* Terminal de TI: acesso ao console de SIEM da equipe (US2). */}
         <button type="button" onClick={() => setSiemOpen((open) => !open)} data-testid="open-siem">
           {siemOpen ? 'Fechar console do SIEM' : 'Abrir console do SIEM'}
@@ -373,6 +432,9 @@ export function AppShell(): JSX.Element {
         >
           {debriefingOpen ? 'Fechar resultados' : 'Resultados e debriefing'}
         </button>
+
+        {/* T100: reabrir as regras e alternar som — nada disso pausa o relogio. */}
+        <HelpButton matchAlreadyRunning={snapshot.status === 'ACTIVE' && !paused} />
       </div>
 
       {debriefingOpen && (
@@ -475,20 +537,27 @@ export function AppShell(): JSX.Element {
         </div>
       )}
 
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1fr)',
-          gap: 'var(--acme-gap)',
+      {/*
+       * T104: no desktop (>= 900px) mapa e painel ficam lado a lado; no celular
+       * alternam em tela cheia, com o HUD sempre acima — um alerta nunca fica
+       * escondido atras da aba inativa.
+       */}
+      <ResponsiveLayout
+        panelLabel={selectedAsset ? `Painel — ${selectedAsset.hostname}` : 'Painel'}
+        // Selecionar um ativo no mapa traz o painel a frente no modo estreito.
+        {...(selectedAssetId ? { pane: 'panel' as const } : {})}
+        onPaneChange={(pane) => {
+          if (pane === 'map') setSelectedAssetId(null);
         }}
-      >
-        <OfficeMap
-          assets={snapshot.assets}
-          selectedAssetId={selectedAssetId}
-          onSelect={setSelectedAssetId}
-        />
-
-        <div style={{ display: 'grid', gap: 'var(--acme-gap)', alignContent: 'start' }}>
+        map={
+          <OfficeMap
+            assets={snapshot.assets}
+            selectedAssetId={selectedAssetId}
+            onSelect={setSelectedAssetId}
+          />
+        }
+        panel={
+          <>
           {selectedAsset && (
             <DesktopWindow
               asset={selectedAsset}
@@ -540,8 +609,21 @@ export function AppShell(): JSX.Element {
             allRunsFinished={allFinished}
             {...(snapshot.runId ? { myRunId: snapshot.runId } : {})}
           />
-        </div>
-      </div>
+          </>
+        }
+      />
+
+      {/* Modal obrigatorio na entrada direta da tela de jogo (FR-012/FR-057). */}
+      {gameRulesOpen && (
+        <RulesModal
+          mode="mandatory"
+          matchAlreadyRunning={snapshot.status === 'ACTIVE'}
+          // A prontidao ja foi registrada no lobby ou dispensada pelo
+          // facilitador; aqui a confirmacao apenas libera a leitura obrigatoria.
+          onConfirm={acknowledgeGameRules}
+          onClose={acknowledgeGameRules}
+        />
+      )}
     </main>
   );
 }

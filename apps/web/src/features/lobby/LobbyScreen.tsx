@@ -11,6 +11,34 @@
 import { useCallback, useEffect, useState } from 'react';
 import { apiClient } from '../../services/api-client.js';
 import type { ConnectionState } from '../../services/realtime-client.js';
+import { RulesModal } from './RulesModal.js';
+
+/**
+ * Marca, por usuario/dispositivo, que o modal obrigatorio ja foi lido NESTA
+ * sessao de jogo. A chave e por `matchId`, porque FR-057 pede o modal na primeira
+ * entrada no lobby DE CADA sessao — nao apenas uma vez na vida do navegador.
+ */
+function rulesSeenKey(matchId: string): string {
+  return `acme.rulesSeen.${matchId}`;
+}
+
+function hasSeenRules(matchId: string): boolean {
+  try {
+    return globalThis.localStorage?.getItem(rulesSeenKey(matchId)) === 'true';
+  } catch {
+    // Sem armazenamento, o modal reabre — a decisao conservadora e mostrar as
+    // regras a mais, nunca a menos.
+    return false;
+  }
+}
+
+function markRulesSeen(matchId: string): void {
+  try {
+    globalThis.localStorage?.setItem(rulesSeenKey(matchId), 'true');
+  } catch {
+    // Ignorado de proposito: ver comentario acima.
+  }
+}
 
 export interface LobbyScreenProps {
   matchId: string | null;
@@ -39,6 +67,34 @@ export function LobbyScreen({
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  /**
+   * Modal obrigatorio de regras (T099, FR-057). Abre automaticamente na primeira
+   * entrada no lobby desta sessao e so e dispensado apos a leitura confirmada.
+   */
+  const [rulesOpen, setRulesOpen] = useState(false);
+
+  useEffect(() => {
+    if (!matchId) return;
+    setRulesOpen(!hasSeenRules(matchId));
+  }, [matchId]);
+
+  /** Confirma prontidao no servidor. O cronometro continua com o facilitador. */
+  const confirmReady = useCallback(() => {
+    if (!matchId) return;
+    setBusy(true);
+    setError(null);
+    apiClient
+      .ready(matchId)
+      .then(() => {
+        setReady(true);
+        markRulesSeen(matchId);
+        setRulesOpen(false);
+      })
+      .catch((e: unknown) =>
+        setError(e instanceof Error ? e.message : 'Falha ao confirmar prontidao.'),
+      )
+      .finally(() => setBusy(false));
+  }, [matchId]);
 
   const poll = useCallback(async () => {
     if (!matchId) return;
@@ -107,23 +163,19 @@ export function LobbyScreen({
 
         <p style={{ fontSize: 14 }}>Participante: {displayName}</p>
 
+        <button type="button" data-testid="ready-button" disabled={busy || ready} onClick={confirmReady}>
+          {ready ? 'Prontidao confirmada' : 'Li as regras e estou pronto'}
+        </button>
+
+        {/* Reabrir as regras completas a qualquer momento (FR-058). */}
         <button
           type="button"
-          data-testid="ready-button"
-          disabled={busy || ready}
-          onClick={() => {
-            setBusy(true);
-            setError(null);
-            apiClient
-              .ready(matchId)
-              .then(() => setReady(true))
-              .catch((e: unknown) =>
-                setError(e instanceof Error ? e.message : 'Falha ao confirmar prontidao.'),
-              )
-              .finally(() => setBusy(false));
-          }}
+          data-testid="lobby-reopen-rules"
+          aria-haspopup="dialog"
+          onClick={() => setRulesOpen(true)}
+          style={{ marginLeft: 8 }}
         >
-          {ready ? 'Prontidao confirmada' : 'Li as regras e estou pronto'}
+          Ajuda
         </button>
 
         {error && (
@@ -137,6 +189,19 @@ export function LobbyScreen({
         <button type="button" onClick={onLogout}>
           Sair
         </button>
+      )}
+
+      {rulesOpen && (
+        <RulesModal
+          // Depois de confirmada a leitura, reabrir e apenas ajuda: fecha livre.
+          mode={ready ? 'help' : 'mandatory'}
+          matchAlreadyRunning={alreadyRunning}
+          alreadyConfirmed={ready}
+          busy={busy}
+          error={error}
+          onConfirm={confirmReady}
+          onClose={() => setRulesOpen(false)}
+        />
       )}
     </main>
   );

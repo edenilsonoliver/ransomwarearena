@@ -243,7 +243,10 @@ export function DiagnosisForm({
       {feedback && (
         <p
           style={{ fontSize: 13, marginTop: 8 }}
-          role="status"
+          // T101: o resultado do diagnostico e um alerta importante — anunciado
+          // imediatamente, e nao ao fim da leitura corrente (FR-059).
+          role="alert"
+          aria-live="assertive"
           data-testid="diagnosis-feedback"
           data-result={feedback.result}
         >

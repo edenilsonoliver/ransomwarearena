@@ -77,6 +77,17 @@ export function FirewallConsole({
         Criar e ativar regra
       </button>
 
+      {/*
+       * T101: a confirmacao de isolamento e anunciada por leitor de tela. O texto
+       * cita a quantidade de regras, nunca o gabarito, e nao anuncia contagem
+       * regressiva alguma (secao 13.3).
+       */}
+      <p aria-live="polite" className="acme-visually-hidden" data-testid="firewall-live-summary">
+        {rules.length === 0
+          ? 'Nenhuma regra de bloqueio ativa.'
+          : `${rules.length} regra(s) de bloqueio ativa(s).`}
+      </p>
+
       <h3 style={{ fontSize: 14 }}>Regras ativas</h3>
       {rules.length === 0 ? (
         <p style={{ fontSize: 13, color: 'var(--acme-furniture)' }}>Nenhuma regra ativa.</p>

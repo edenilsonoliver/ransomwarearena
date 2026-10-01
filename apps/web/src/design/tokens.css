@@ -125,9 +125,89 @@ select {
   }
 }
 
-:root[data-reduced-motion='true'] .acme-state-alert {
+:root[data-reduced-motion='true'] .acme-state-alert,
+/*
+ * Classe explicita aplicada por `motion-preferences.ts`. Ela existe para que a
+ * escolha do jogador prevaleca sobre o sistema NOS DOIS SENTIDOS: um jogador que
+ * desliga a reducao num sistema que pede `prefers-reduced-motion: reduce` volta a
+ * ver pulsacao, o que a media query isolada nao permitiria.
+ */
+.acme-state-alert-static {
   animation: none;
   outline: 3px solid var(--acme-alert);
+}
+
+/* O oposto: reducao desligada explicitamente vence a preferencia do sistema. */
+:root[data-reduced-motion='false'] .acme-state-alert:not(.acme-state-alert-static) {
+  animation: acme-pulse 1s ease-in-out infinite;
+  outline: none;
+}
+
+/*
+ * Moldura de "tela de resgate" do modal obrigatorio (secao 9). Em modo de
+ * reducao de movimento nao ha nenhuma animacao aqui — o modal e estatico por
+ * padrao, para nao causar flashes rapidos (secao 13.3).
+ */
+.acme-ransom-frame {
+  box-shadow: 0 0 0 2px rgba(255, 115, 125, 0.35);
+}
+
+/*
+ * Alvos de toque de 44x44 tambem em caixas de selecao e controles de faixa
+ * (FR-062). `input[type=checkbox]` nao herda o `min-height` de `input` porque a
+ * regra generica nao se aplica a um controle de tamanho intrinseco.
+ */
+input[type='checkbox'],
+input[type='radio'] {
+  min-width: 24px;
+  min-height: 24px;
+  /* A area clicavel efetiva vem do rotulo, que envolve o controle. */
+  margin: 10px;
+}
+
+label:has(input[type='checkbox']),
+label:has(input[type='radio']) {
+  min-height: var(--acme-touch-target);
+}
+
+input[type='range'] {
+  min-height: var(--acme-touch-target);
+}
+
+/* Linhas de tabela operaveis por teclado (SIEM) precisam de foco visivel. */
+tr[tabindex]:focus-visible {
+  outline: 3px solid var(--acme-interactive);
+  outline-offset: -3px;
+}
+
+textarea {
+  background: var(--acme-bg);
+  color: var(--acme-text);
+  border: 2px solid var(--acme-furniture);
+  border-radius: var(--acme-radius);
+  font-family: var(--acme-font-ui);
+  font-size: 14px;
+  padding: 8px 10px;
+}
+
+/*
+ * Responsividade (FR-062). Referencias validadas: 1366x768 (desktop) e 390x844
+ * (celular). Abaixo de 900px o `ResponsiveLayout` alterna mapa/painel em tela
+ * cheia; aqui garantimos que nada estoure a largura da viewport.
+ */
+@media (max-width: 899px) {
+  body {
+    font-size: 16px;
+  }
+
+  main {
+    padding: 8px;
+  }
+
+  table {
+    display: block;
+    overflow-x: auto;
+  }
 }
 
 .acme-visually-hidden {

@@ -235,17 +235,17 @@ Conforme `plan.md` (Web application / monólito modular):
 
 ### Tests for User Story 5
 
-- [ ] T097 [P] [US5] Teste E2E Playwright de navegação exclusiva por teclado cobrindo inspecionar ativo, abrir desktop, criar arquivo, acessar firewall/SIEM, enviar diagnóstico e reabrir ajuda em `tests/e2e/keyboard-navigation.spec.ts`.
-- [ ] T098 [P] [US5] Teste E2E Playwright confirmando que o modal inicial nunca expõe o nome do marcador de proteção, a identidade do paciente zero ou o vetor sorteado em `tests/e2e/rules-modal-no-leak.spec.ts`.
+- [X] T097 [P] [US5] Teste E2E Playwright de navegação exclusiva por teclado cobrindo inspecionar ativo, abrir desktop, criar arquivo, acessar firewall/SIEM, enviar diagnóstico e reabrir ajuda em `tests/e2e/keyboard-navigation.spec.ts`.
+- [X] T098 [P] [US5] Teste E2E Playwright confirmando que o modal inicial nunca expõe o nome do marcador de proteção, a identidade do paciente zero ou o vetor sorteado em `tests/e2e/rules-modal-no-leak.spec.ts`.
 
 ### Implementation for User Story 5
 
-- [ ] T099 [P] [US5] Implementar modal obrigatório de regras (texto da seção 9 do documento fonte, selo "EXERCÍCIO SIMULADO", checkbox de leitura, botão "Li as regras e estou pronto", opção "Ativar sons", ajuste de volume, "Reduzir animações", foco inicial no título) em `apps/web/src/features/lobby/RulesModal.tsx` (depende de T087).
-- [ ] T100 [US5] Implementar controle de ajuda para reabrir as regras durante o jogo sem pausar o cronômetro em `apps/web/src/features/hud/HelpButton.tsx` (depende de T099, T064).
-- [ ] T101 [US5] Implementar navegação por teclado completa (foco visível, retorno de foco ao fechar modais, `aria-live` para alertas importantes) nos componentes de `apps/web/src/features/{map,workstation,firewall,siem,investigation}` (ajustes cross-cutting, depende de T058–T063, T075, T076).
-- [ ] T102 [P] [US5] Implementar modo de redução de movimento (contorno fixo substitui pulsação) em `apps/web/src/design/motion-preferences.ts`.
-- [ ] T103 [P] [US5] Implementar sistema de som (efeitos da seção 13.4 do documento fonte, ativação apenas após gesto do usuário, deduplicação por ID de evento, volume/silêncio persistente por usuário/dispositivo) em `apps/web/src/design/sound-system.ts`.
-- [ ] T104 [P] [US5] Implementar layout responsivo (alternância mapa/painel em tela cheia no celular, zoom/arraste do mapa, alvos de toque 44×44px) validado nas resoluções de referência 1366×768 e 390×844 em `apps/web/src/app/ResponsiveLayout.tsx`.
+- [X] T099 [P] [US5] Implementar modal obrigatório de regras (texto da seção 9 do documento fonte, selo "EXERCÍCIO SIMULADO", checkbox de leitura, botão "Li as regras e estou pronto", opção "Ativar sons", ajuste de volume, "Reduzir animações", foco inicial no título) em `apps/web/src/features/lobby/RulesModal.tsx` (depende de T087).
+- [X] T100 [US5] Implementar controle de ajuda para reabrir as regras durante o jogo sem pausar o cronômetro em `apps/web/src/features/hud/HelpButton.tsx` (depende de T099, T064).
+- [X] T101 [US5] Implementar navegação por teclado completa (foco visível, retorno de foco ao fechar modais, `aria-live` para alertas importantes) nos componentes de `apps/web/src/features/{map,workstation,firewall,siem,investigation}` (ajustes cross-cutting, depende de T058–T063, T075, T076).
+- [X] T102 [P] [US5] Implementar modo de redução de movimento (contorno fixo substitui pulsação) em `apps/web/src/design/motion-preferences.ts`.
+- [X] T103 [P] [US5] Implementar sistema de som (efeitos da seção 13.4 do documento fonte, ativação apenas após gesto do usuário, deduplicação por ID de evento, volume/silêncio persistente por usuário/dispositivo) em `apps/web/src/design/sound-system.ts`.
+- [X] T104 [P] [US5] Implementar layout responsivo (alternância mapa/painel em tela cheia no celular, zoom/arraste do mapa, alvos de toque 44×44px) validado nas resoluções de referência 1366×768 e 390×844 em `apps/web/src/app/ResponsiveLayout.tsx`.
 
 **Checkpoint**: Todas as 5 user stories funcionam de forma independente e integrada — experiência completa do MVP.
 

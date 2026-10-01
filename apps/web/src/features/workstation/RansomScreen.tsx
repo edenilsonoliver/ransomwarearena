@@ -18,6 +18,13 @@ export function RansomScreen({ hostname, onClose }: RansomScreenProps): JSX.Elem
       aria-modal="true"
       aria-labelledby="ransom-title"
       data-testid="ransom-screen"
+      // T101: `Esc` fecha a tela de resgate, como qualquer sobreposicao (FR-059).
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          event.stopPropagation();
+          onClose();
+        }
+      }}
     >
       <p
         style={{

@@ -29,7 +29,8 @@ export function NetworkAdapterPanel({
         <dt style={{ color: 'var(--acme-furniture)' }}>Adaptador</dt>
         <dd style={{ margin: '0 0 6px' }}>ACME Virtual Ethernet #1</dd>
         <dt style={{ color: 'var(--acme-furniture)' }}>Situacao</dt>
-        <dd style={{ margin: 0 }} data-testid="nic-status">
+        {/* T101: mudanca de conectividade e anunciada por leitor de tela. */}
+        <dd style={{ margin: 0 }} data-testid="nic-status" aria-live="polite">
           {alreadyDisabled
             ? 'Desativada'
             : isolatedByFirewall

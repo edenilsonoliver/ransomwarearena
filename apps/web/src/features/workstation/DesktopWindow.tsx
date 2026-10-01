@@ -6,7 +6,7 @@
  * "Console local — rede isolada", pois ele segue acessivel (FR-027).
  * Se estiver criptografado, a tela de resgate substitui tudo (FR-041).
  */
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { PublicAsset, PublicVirtualFile } from '@acme/contracts';
 import { stateLabel } from '../map/OfficeMap.js';
 import { CreateFileForm } from './CreateFileForm.js';
@@ -33,6 +33,37 @@ export function DesktopWindow({
   onCreateFile,
 }: DesktopWindowProps): JSX.Element {
   const [tab, setTab] = useState<Tab>('files');
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  /** Elemento do mapa que abriu o desktop: o foco volta para ele (FR-059). */
+  const openerRef = useRef<Element | null>(null);
+
+  // T101: ao abrir o desktop de um host o foco vai para o titulo da janela, e
+  // volta ao ativo do mapa quando ela fecha.
+  useEffect(() => {
+    openerRef.current = globalThis.document?.activeElement ?? null;
+    headingRef.current?.focus();
+    return () => {
+      const opener = openerRef.current;
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
+    };
+    // Trocar de host reposiciona o foco no novo titulo.
+  }, [asset.assetId]);
+
+  /*
+   * `Esc` fecha a janela (FR-059). O listener e no documento, e nao na secao:
+   * depois de submeter um formulario interno o foco pode ter saido do `<section>`
+   * (re-render do React), e um handler local deixaria de receber a tecla —
+   * defeito que o E2E de teclado encontrou.
+   */
+  useEffect(() => {
+    const doc = globalThis.document;
+    if (!doc) return;
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') onClose();
+    };
+    doc.addEventListener('keydown', onKeyDown);
+    return () => doc.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
 
   // Ativo criptografado: nenhuma acao disponivel, apenas a tela de resgate.
   if (asset.condition === 'ENCRYPTED') {
@@ -43,7 +74,11 @@ export function DesktopWindow({
   const isItConsole = asset.role === 'SECURITY_CONSOLE' || asset.role === 'SIEM_CONSOLE';
 
   return (
-    <section className="acme-panel" aria-label={`Desktop de ${asset.hostname}`}>
+    <section
+      className="acme-panel"
+      aria-label={`Desktop de ${asset.hostname}`}
+      data-testid="desktop-window"
+    >
       {/* Barra de identidade */}
       <header
         style={{
@@ -55,7 +90,14 @@ export function DesktopWindow({
         }}
       >
         <div>
-          <h2 style={{ margin: 0, fontSize: 16 }}>{asset.hostname}</h2>
+          <h2
+            ref={headingRef}
+            tabIndex={-1}
+            data-testid="desktop-title"
+            style={{ margin: 0, fontSize: 16 }}
+          >
+            {asset.hostname}
+          </h2>
           <span style={{ fontSize: 12, color: 'var(--acme-furniture)' }}>
             {asset.ip} · {asset.fictionalUser} · {stateLabel(asset)}
           </span>
@@ -81,13 +123,44 @@ export function DesktopWindow({
         </p>
       )}
 
-      <nav aria-label="Atalhos do desktop" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        <button type="button" aria-pressed={tab === 'files'} onClick={() => setTab('files')}>
+      {/*
+       * Atalhos do desktop. Cada aba e um botao focavel individualmente (Tab
+       * chega em todas) e as setas alternam entre elas, seguindo o padrao de
+       * `aria-pressed` ja usado no resto do jogo (FR-059).
+       */}
+      <nav
+        aria-label="Atalhos do desktop"
+        style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}
+        onKeyDown={(event) => {
+          if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+          const order: Tab[] = isItConsole ? ['files'] : ['files', 'nic', 'create'];
+          const current = order.indexOf(tab);
+          const next =
+            event.key === 'ArrowRight'
+              ? order[(current + 1) % order.length]
+              : order[(current - 1 + order.length) % order.length];
+          if (next) {
+            event.preventDefault();
+            setTab(next);
+          }
+        }}
+      >
+        <button
+          type="button"
+          aria-pressed={tab === 'files'}
+          data-testid="open-files"
+          onClick={() => setTab('files')}
+        >
           Arquivos
         </button>
         {!isItConsole && (
           <>
-            <button type="button" aria-pressed={tab === 'nic'} onClick={() => setTab('nic')}>
+            <button
+              type="button"
+              aria-pressed={tab === 'nic'}
+              data-testid="open-nic"
+              onClick={() => setTab('nic')}
+            >
               Placa de rede
             </button>
             <button

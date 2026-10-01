@@ -235,10 +235,26 @@ export function SiemConsole({
             </tr>
           ) : (
             rows.map((row) => (
+              // T101: a linha e focavel e operavel por Enter/Espaco — antes o
+              // detalhe do evento so abria com o mouse (FR-059).
               <tr
                 key={row.logId}
                 data-testid="siem-row"
+                tabIndex={0}
+                role="button"
+                aria-pressed={row.logId === detailId}
+                aria-label={`Abrir detalhe do evento ${row.eventType} em ${row.hostname}`}
                 onClick={() => setDetailId(row.logId)}
+                onKeyDown={(event) => {
+                  if (event.key !== 'Enter' && event.key !== ' ') return;
+                  // A tecla pertence ao controle interno (ex.: marcar evidencia)
+                  // quando o foco nao esta na propria linha: nesse caso a linha
+                  // nao deve interceptar nem chamar `preventDefault`, que
+                  // cancelaria o clique sintetico do botao.
+                  if (event.target !== event.currentTarget) return;
+                  event.preventDefault();
+                  setDetailId(row.logId);
+                }}
                 style={{
                   cursor: 'pointer',
                   background:
@@ -294,8 +310,15 @@ export function SiemConsole({
       </div>
 
       {/* ------------------------ Painel de detalhes --------------------- */}
+      {/* Resultado da consulta anunciado uma vez, nao linha a linha. */}
+      <p aria-live="polite" className="acme-visually-hidden" data-testid="siem-live-summary">
+        {rows.length === 0
+          ? 'Nenhum evento corresponde aos filtros aplicados.'
+          : `${rows.length} evento(s) exibido(s) de ${total}, pagina ${page}.`}
+      </p>
+
       {detail && (
-        <div style={{ marginTop: 12 }} data-testid="siem-detail">
+        <div style={{ marginTop: 12 }} data-testid="siem-detail" aria-live="polite">
           <h4 style={{ fontSize: 13, marginBottom: 4 }}>Detalhe do evento</h4>
           <p style={{ fontSize: 12, margin: '0 0 6px' }}>{detail.summary}</p>
           <dl style={{ fontSize: 12, margin: 0 }} data-testid="siem-detail-structured">
