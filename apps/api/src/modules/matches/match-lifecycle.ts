@@ -11,6 +11,7 @@ import { randomUUID } from 'node:crypto';
 import type { MatchStatus } from '@acme/contracts';
 import type { DatabaseHandle } from '../../db/connection.js';
 import { DEFAULT_CADENCE, type RoundCadence } from '../../engine/state.js';
+import { AuditLog, type AuditAction } from '../audit/audit-log.js';
 import { HttpError, notFound } from '../identity/auth-middleware.js';
 import { TeamsService } from '../teams/teams-service.js';
 import { ClockService } from './clock-service.js';
@@ -41,10 +42,12 @@ export function canTransition(from: MatchStatus, to: MatchStatus): boolean {
 export class MatchLifecycle {
   private readonly teams: TeamsService;
   private readonly clock: ClockService;
+  private readonly auditLog: AuditLog;
 
   constructor(private readonly handle: DatabaseHandle) {
     this.teams = new TeamsService(handle);
     this.clock = new ClockService(handle);
+    this.auditLog = new AuditLog(handle);
   }
 
   /** Cria a sessao em DRAFT, vinculando equipes (a run so nasce no start). */
@@ -194,18 +197,13 @@ export class MatchLifecycle {
     // Antes do start atomico ainda nao existe `match_participants`; nesse caso a
     // prontidao e registrada na trilha de auditoria e reconciliada no start.
     if (Number(updated.changes) === 0) {
-      this.handle.db
-        .prepare(
-          `INSERT INTO audit_events (id, actor_id, action, target_type, target_id, result, detail_json, timestamp_utc)
-           VALUES (?, ?, 'LOBBY_READY', 'match', ?, 'SUCCESS', ?, ?)`,
-        )
-        .run(
-          randomUUID(),
-          userId,
-          matchId,
-          JSON.stringify({ rulesAckVersion }),
-          now,
-        );
+      this.auditLog.record({
+        actorId: userId,
+        action: 'LOBBY_READY',
+        targetType: 'match',
+        targetId: matchId,
+        detail: { rulesAckVersion },
+      });
     }
   }
 
@@ -271,20 +269,19 @@ export class MatchLifecycle {
     });
   }
 
+  /**
+   * Trilha administrativa da sessao. Desde T105 delega ao modulo `audit`, que e
+   * o unico ponto de escrita em `audit_events` e redige segredos no detalhe; a
+   * assinatura foi mantida para nao mexer nos chamadores ja testados.
+   */
   audit(actorId: string | null, action: string, targetId: string, detail: unknown): void {
-    this.handle.db
-      .prepare(
-        `INSERT INTO audit_events (id, actor_id, action, target_type, target_id, result, detail_json, timestamp_utc)
-         VALUES (?, ?, ?, 'match', ?, 'SUCCESS', ?, ?)`,
-      )
-      .run(
-        randomUUID(),
-        actorId,
-        action,
-        targetId,
-        JSON.stringify(detail),
-        new Date().toISOString(),
-      );
+    this.auditLog.record({
+      actorId,
+      action: action as AuditAction,
+      targetType: 'match',
+      targetId,
+      detail: (detail ?? {}) as Record<string, unknown>,
+    });
   }
 
   /** Runs de uma sessao (usado pelo leaderboard e pelo monitor). */

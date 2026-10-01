@@ -23,7 +23,9 @@ import { CommandDispatcher } from './modules/matches/command-dispatcher.js';
 import { registerFacilitatorMonitorRoutes } from './modules/matches/facilitator-monitor-routes.js';
 import { registerMatchRoutes } from './modules/matches/match-routes.js';
 import { RecoveryService } from './modules/matches/recovery-service.js';
+import { HealthCheckService, livenessReport } from './modules/operations/health-check.js';
 import { EventPublisher } from './modules/realtime/event-publisher.js';
+import { isApiPath, securityHeaders } from './modules/security/csp-sanitization.js';
 import { registerWebSocketGateway } from './modules/realtime/ws-gateway.js';
 import { registerAdminTeamRoutes } from './modules/teams/admin-team-routes.js';
 import { registerResultsRoutes } from './modules/results/results-routes.js';
@@ -55,8 +57,18 @@ export async function buildApp(handle: DatabaseHandle): Promise<BuiltApp> {
   const clock = new ClockService(handle);
   const dispatcher = new CommandDispatcher(handle, publisher);
 
+  // CSP e vizinhos em TODA resposta, inclusive 4xx/5xx e assets da SPA (T106).
+  const isDevelopment = (process.env.NODE_ENV ?? 'development') !== 'production';
+  const headers = securityHeaders({ development: isDevelopment });
+
   // CORS restrito + CSRF de mutacao.
   app.addHook('onRequest', async (request, reply) => {
+    for (const [key, value] of Object.entries(headers)) {
+      reply.header(key, value);
+    }
+    // Resposta de API nunca entra em cache: o estado de jogo muda a cada
+    // segundo e um snapshot cacheado mostraria o passado como presente.
+    if (isApiPath(request.url)) reply.header('Cache-Control', 'no-store');
     for (const [key, value] of Object.entries(corsHeaders(request.headers.origin))) {
       reply.header(key, value);
     }
@@ -102,7 +114,20 @@ export async function buildApp(handle: DatabaseHandle): Promise<BuiltApp> {
   registerInvestigationRoutes(app, { handle, sessions });
   registerWebSocketGateway(app, { handle, sessions, publisher });
 
-  app.get('/api/health', async () => ({ status: 'ok' }));
+  /**
+   * Health check tecnico (T108). Substitui o stub `{ status: 'ok' }` por um
+   * relatorio com banco/schema/uptime/versao — e NADA sobre equipes, sessoes,
+   * pontuacao ou conexoes: o endpoint e publico e nao autenticado, e qualquer
+   * numero operacional ali seria canal lateral sobre o andamento do exercicio.
+   */
+  const health = new HealthCheckService(handle);
+  app.get('/api/health', async (_request, reply) => {
+    const report = health.report();
+    return reply.code(health.statusCode(report)).send(report);
+  });
+  // Liveness sem tocar o banco: lentidao do SQLite nao deve reiniciar o
+  // container e perder o relogio de jogo de uma sessao viva.
+  app.get('/api/health/live', async () => livenessReport());
 
   const scheduler = new GameScheduler({
     handle,

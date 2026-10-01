@@ -26,6 +26,7 @@ import {
   type UserRole,
 } from '@acme/contracts';
 import type { DatabaseHandle } from '../../db/connection.js';
+import { AuditLog } from '../audit/audit-log.js';
 import { AuthGuard, HttpError, project } from './auth-middleware.js';
 import { DeactivationService } from './deactivation-service.js';
 import {
@@ -72,6 +73,8 @@ function toDto(row: UserRow): Record<string, unknown> {
 export function registerAdminUserRoutes(app: FastifyInstance, deps: AdminUserRoutesDeps): void {
   const guard = new AuthGuard(deps.handle, deps.sessions);
   const deactivation = new DeactivationService(deps.handle, deps.sessions);
+  // Trilha administrativa real (T105/FR-069): sem senha e sem token no detalhe.
+  const audit = new AuditLog(deps.handle);
 
   const readUser = (id: string): UserRow => {
     const row = deps.handle.db.prepare(`${USER_SELECT} WHERE id = ?`).get(id) as
@@ -98,7 +101,7 @@ export function registerAdminUserRoutes(app: FastifyInstance, deps: AdminUserRou
       },
     },
     async (request, reply) => {
-      guard.requireRole(request, 'ADMIN');
+      const actor = guard.requireRole(request, 'ADMIN');
       const body = request.body as {
         displayName: string;
         login: string;
@@ -121,6 +124,16 @@ export function registerAdminUserRoutes(app: FastifyInstance, deps: AdminUserRou
            VALUES (?, ?, ?, ?, ?, 1, 0, ?, ?)`,
         )
         .run(id, body.displayName.trim(), normalized, hash, body.role, now, now);
+
+      // Detalhe registra login e papel; a senha em claro NUNCA aparece aqui
+      // (e `redactDetail` barraria mesmo que alguem a adicionasse por engano).
+      audit.record({
+        actorId: actor.userId,
+        action: 'USER_CREATED',
+        targetType: 'user',
+        targetId: id,
+        detail: { login: normalized, role: body.role },
+      });
 
       return reply.code(201).send(toDto(readUser(id)));
     },
@@ -160,11 +173,26 @@ export function registerAdminUserRoutes(app: FastifyInstance, deps: AdminUserRou
 
       if (body.anonymize === true) {
         await deactivation.anonymizeUser(id);
+        audit.record({
+          actorId: actor.userId,
+          action: 'USER_ANONYMIZED',
+          targetType: 'user',
+          targetId: id,
+        });
         return toDto(readUser(id));
       }
 
       if (body.displayName !== undefined || body.role !== undefined) {
         const current = readUser(id);
+        if (body.role !== undefined && body.role !== current.role) {
+          audit.record({
+            actorId: actor.userId,
+            action: 'USER_ROLE_CHANGED',
+            targetType: 'user',
+            targetId: id,
+            detail: { from: current.role, to: body.role },
+          });
+        }
         deps.handle.db
           .prepare(
             'UPDATE users SET display_name = ?, role = ?, updated_at = ? WHERE id = ?',
@@ -177,8 +205,23 @@ export function registerAdminUserRoutes(app: FastifyInstance, deps: AdminUserRou
           );
       }
 
-      if (body.active === false) deactivation.deactivateUser(id);
-      else if (body.active === true) deactivation.reactivateUser(id);
+      if (body.active === false) {
+        deactivation.deactivateUser(id);
+        audit.record({
+          actorId: actor.userId,
+          action: 'USER_DEACTIVATED',
+          targetType: 'user',
+          targetId: id,
+        });
+      } else if (body.active === true) {
+        deactivation.reactivateUser(id);
+        audit.record({
+          actorId: actor.userId,
+          action: 'USER_REACTIVATED',
+          targetType: 'user',
+          targetId: id,
+        });
+      }
 
       return toDto(readUser(id));
     },
@@ -197,7 +240,7 @@ export function registerAdminUserRoutes(app: FastifyInstance, deps: AdminUserRou
       },
     },
     async (request) => {
-      guard.requireRole(request, 'ADMIN');
+      const actor = guard.requireRole(request, 'ADMIN');
       const { id } = request.params as { id: string };
       readUser(id);
 
@@ -211,6 +254,15 @@ export function registerAdminUserRoutes(app: FastifyInstance, deps: AdminUserRou
         .run(hash, new Date().toISOString(), id);
       // Qualquer sessao aberta com a senha antiga cai imediatamente.
       deps.sessions.revokeAllForUser(id);
+
+      // Registra QUE houve reset e por quem — jamais a senha emitida (FR-069).
+      audit.record({
+        actorId: actor.userId,
+        action: 'PASSWORD_RESET',
+        targetType: 'user',
+        targetId: id,
+        detail: { mustChangePassword: true, sessionsRevoked: true },
+      });
 
       return { userId: id, temporaryPassword, mustChangePassword: true };
     },
