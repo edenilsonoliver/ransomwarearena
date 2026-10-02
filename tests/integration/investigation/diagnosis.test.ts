@@ -322,27 +322,25 @@ describe('diagnostico incorreto: mensagem generica, cooldown e limite (FR-050)',
 });
 
 describe('validacao de entrada do diagnostico (FR-048, FR-049)', () => {
-  it('rejeita menos de duas evidencias', () => {
+  it('aceita o diagnostico SEM nenhuma evidencia vinculada (evidencias sao opcionais)', () => {
     const { runId } = match.teamA;
     const truth = truthOf(runId);
-    expect(() =>
-      submit(runId, match.teamA.players[0]!, { ...truth, evidenceIds: twoEvidenceIds(runId).slice(0, 1) }),
-    ).toThrowError(/evidencia/i);
+    const result = submit(runId, match.teamA.players[0]!, { ...truth, evidenceIds: [] });
+    expect(result.result).toBe('DIAGNOSIS_CORRECT');
   });
 
-  it('rejeita duas evidencias da MESMA fonte', () => {
+  it('aceita o diagnostico com evidencias de uma UNICA fonte', () => {
     const { runId } = match.teamA;
     const truth = truthOf(runId);
     const sameSource = h.handle.db
       .prepare('SELECT id FROM simulated_logs WHERE run_id = ? AND source = ? LIMIT 2')
       .all(runId, 'ENDPOINT') as { id: string }[];
     expect(sameSource.length).toBe(2);
-    expect(() =>
-      submit(runId, match.teamA.players[0]!, {
-        ...truth,
-        evidenceIds: sameSource.map((r) => r.id),
-      }),
-    ).toThrowError(/fontes diferentes/i);
+    const result = submit(runId, match.teamA.players[0]!, {
+      ...truth,
+      evidenceIds: sameSource.map((r) => r.id),
+    });
+    expect(result.result).toBe('DIAGNOSIS_CORRECT');
   });
 
   it('rejeita evidencia que nao pertence a rodada (FR-049)', () => {

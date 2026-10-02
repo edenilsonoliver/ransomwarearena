@@ -9,8 +9,10 @@
  * campo de classificacao de pista nem gabarito — o jogador correlaciona os
  * dados por conta propria, que e exatamente o exercicio.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { LOG_SOURCES, type PublicAsset } from '@acme/contracts';
+import { SiemTerminalSprite } from '../../design/sprites/SiemTerminalSprite.js';
+import { initMotionPreferences, readMotionPreference } from '../../design/motion-preferences.js';
 
 /** Linha de log como entregue por `GET /runs/:runId/logs`. */
 export interface SiemLogRow {
@@ -82,13 +84,24 @@ export function SiemConsole({
   const detail = rows.find((r) => r.logId === detailId) ?? null;
   const selected = new Set(selectedEvidenceIds);
 
+  const [reducedMotion, setReducedMotion] = useState(() => readMotionPreference().reducedMotion);
+  useEffect(
+    () => initMotionPreferences((preference) => setReducedMotion(preference.reducedMotion)),
+    [],
+  );
+
   const patch = (next: Partial<SiemFilters>): void => {
     onFiltersChange({ ...filters, ...next });
   };
 
   return (
-    <section className="acme-panel" aria-label="Console do SIEM" data-testid="siem-console">
-      <h3 style={{ fontSize: 14, marginTop: 0 }}>
+    <section
+      className="acme-crt-frame acme-crt-frame--green"
+      aria-label="Console do SIEM"
+      data-testid="siem-console"
+    >
+      <h3 style={{ fontSize: 14, marginTop: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
+        <SiemTerminalSprite size={28} animated={!reducedMotion} />
         Console do SIEM — <span data-testid="siem-total">{total}</span> eventos
       </h3>
 
@@ -229,7 +242,7 @@ export function SiemConsole({
         <tbody>
           {rows.length === 0 ? (
             <tr>
-              <td colSpan={6} style={{ color: 'var(--acme-furniture)' }}>
+              <td colSpan={6} style={{ color: 'var(--acme-crt-green)', opacity: 0.65 }}>
                 Nenhum evento corresponde aos filtros aplicados.
               </td>
             </tr>
@@ -322,11 +335,11 @@ export function SiemConsole({
           <h4 style={{ fontSize: 13, marginBottom: 4 }}>Detalhe do evento</h4>
           <p style={{ fontSize: 12, margin: '0 0 6px' }}>{detail.summary}</p>
           <dl style={{ fontSize: 12, margin: 0 }} data-testid="siem-detail-structured">
-            <dt style={{ color: 'var(--acme-furniture)' }}>Horario (UTC)</dt>
+            <dt style={{ color: 'var(--acme-crt-green)', opacity: 0.65 }}>Horario (UTC)</dt>
             <dd style={{ margin: '0 0 4px' }}>{detail.timestampUtc}</dd>
             {Object.entries(detail.structured).map(([key, value]) => (
               <div key={key}>
-                <dt style={{ color: 'var(--acme-furniture)' }}>{key}</dt>
+                <dt style={{ color: 'var(--acme-crt-green)', opacity: 0.65 }}>{key}</dt>
                 <dd style={{ margin: '0 0 4px' }}>{value}</dd>
               </div>
             ))}

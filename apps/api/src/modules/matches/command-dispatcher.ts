@@ -98,6 +98,14 @@ export class CommandDispatcher {
 
     // Comandos de investigacao (US2) reusam o MESMO envelope idempotente, mas
     // nao alteram o estado deterministico do motor — tem caminho proprio.
+    // O fim da rodada congela tudo (FR-033), inclusive rascunho e diagnostico:
+    // sem isso, quem ja leu o gabarito no debriefing poderia pontuar depois.
+    if (
+      (envelope.type === 'SAVE_INVESTIGATION_DRAFT' || envelope.type === 'SUBMIT_DIAGNOSIS') &&
+      this.repo.runRow(ctx.runId)?.status !== 'ACTIVE'
+    ) {
+      return this.rejectRunEnded(envelope, ctx, payloadHash);
+    }
     if (envelope.type === 'SAVE_INVESTIGATION_DRAFT') {
       return this.dispatchDraft(envelope, ctx, payloadHash);
     }
@@ -172,6 +180,26 @@ export class CommandDispatcher {
     return receipt!;
   }
 
+  /** Recusa um comando de investigacao numa rodada encerrada (recibo idempotente). */
+  private rejectRunEnded(
+    envelope: CommandEnvelope,
+    ctx: DispatchContext,
+    payloadHash: string,
+  ): CommandReceipt {
+    let receipt: CommandReceipt;
+    this.handle.transaction(() => {
+      receipt = {
+        accepted: false,
+        commandId: envelope.commandId,
+        result: 'REJECTED_RUN_ENDED',
+        pointsAwarded: 0,
+        sequence: this.repo.currentSequence(ctx.runId),
+      };
+      this.idempotency.store(ctx.runId, ctx.actorId, envelope.commandId, payloadHash, receipt);
+    });
+    return receipt!;
+  }
+
   /**
    * `SAVE_INVESTIGATION_DRAFT` — rascunho compartilhado da equipe (T073).
    * Mesma transacao curta: grava rascunho, evento e recibo.
@@ -220,7 +248,8 @@ export class CommandDispatcher {
    *
    * O acerto concede 500 pontos via `score_events` com `dedup_key` fixa, o que
    * garante "uma unica vez por equipe/rodada" pela propria UNIQUE do schema.
-   * O envio nao encerra a rodada (FR-051).
+   * O envio so encerra a rodada quando o acerto completa a vitoria (ativos
+   * sobreviventes ja protegidos).
    */
   private dispatchDiagnosis(
     envelope: CommandEnvelope & { type: 'SUBMIT_DIAGNOSIS' },
@@ -269,6 +298,18 @@ export class CommandDispatcher {
           { type: 'DIAGNOSIS_RESULT', gameTimeMs, payload: outcome.eventPayload },
         ]),
       );
+
+      // A vitoria exige ativos protegidos E diagnostico correto: se a protecao
+      // ja estava completa, este acerto encerra a rodada pelo motor.
+      if (outcome.result === 'DIAGNOSIS_CORRECT') {
+        const state = this.repo.loadState(ctx.runId);
+        if (state.status === 'ACTIVE') {
+          const advanced = advanceTime(state, gameTimeMs);
+          if (advanced.events.length > 0 || advanced.newScheduled.length > 0) {
+            events.push(...this.repo.persistOutcome(advanced, { actorId: ctx.actorId }));
+          }
+        }
+      }
       committed = events;
 
       receipt = {
@@ -297,7 +338,9 @@ export class CommandDispatcher {
       if (state.status !== 'ACTIVE') return;
       // Reusa o motor puro: avanco temporal sem comando de jogador.
       const outcome = advanceTime(state, gameTimeMs);
-      if (outcome.events.length === 0 && outcome.newScheduled.length === 0) return;
+      // Persiste tambem as mudancas "silenciosas" (so revisao/status de eventos,
+      // sem evento de dominio): o que o motor usa precisa ser o que esta no banco.
+      if (!this.repo.hasChanges(state, outcome)) return;
       committed = this.repo.persistOutcome(outcome, { actorId: null });
       this.clock.checkpoint(matchId);
     });

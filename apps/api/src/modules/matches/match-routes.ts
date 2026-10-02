@@ -16,7 +16,14 @@ import { AuthGuard } from '../identity/auth-middleware.js';
 import type { SessionService } from '../identity/session-service.js';
 import type { EventPublisher } from '../realtime/event-publisher.js';
 import { ResultsService } from '../results/results-service.js';
+import {
+  assertMatchFacilitator,
+  assertMatchMember,
+  assertMatchVisible,
+} from './match-access.js';
+import { recordLifecycleEvent } from './match-announcements.js';
 import { MatchLifecycle } from './match-lifecycle.js';
+import { ClockService } from './clock-service.js';
 import { MatchStartService } from './match-start.js';
 import { RunRepository } from './run-repository.js';
 import { TerminalResolver } from './terminal-resolver.js';
@@ -59,9 +66,20 @@ export function registerMatchRoutes(app: FastifyInstance, deps: MatchRoutesDeps)
                   AND m.status IN ('DRAFT','LOBBY')`,
             )
             .all(user.userId, user.userId) as unknown[])
-        : (deps.handle.db
-            .prepare('SELECT id AS matchId, title, status FROM matches ORDER BY created_at DESC')
-            .all() as unknown[]);
+        : user.role === 'ADMIN'
+          ? (deps.handle.db
+              .prepare('SELECT id AS matchId, title, status FROM matches ORDER BY created_at DESC')
+              .all() as unknown[])
+          : // Facilitador: apenas as sessoes sob a sua responsabilidade.
+            (deps.handle.db
+              .prepare(
+                `SELECT m.id AS matchId, m.title, m.status
+                   FROM matches m
+                   JOIN match_facilitators f ON f.match_id = m.id
+                  WHERE f.user_id = ?
+                  ORDER BY m.created_at DESC`,
+              )
+              .all(user.userId) as unknown[]);
     return { matches: rows };
   });
 
@@ -96,6 +114,8 @@ export function registerMatchRoutes(app: FastifyInstance, deps: MatchRoutesDeps)
   app.get('/api/matches/:id', async (request) => {
     const user = guard.requireUser(request);
     const { id } = request.params as { id: string };
+    // Jogador de fora: 404; facilitador nao atribuido: 403.
+    assertMatchVisible(deps.handle, user, id);
     const match = lifecycle.get(id);
 
     // Um jogador so ve o lobby da sessao em que participa.
@@ -127,6 +147,8 @@ export function registerMatchRoutes(app: FastifyInstance, deps: MatchRoutesDeps)
     async (request) => {
       const user = guard.requireUser(request);
       const { id } = request.params as { id: string };
+      // Prontidao so de quem integra a sessao (e a sessao precisa existir).
+      assertMatchMember(deps.handle, user, id);
       const body = (request.body ?? {}) as { rulesAckVersion?: string };
       lifecycle.markReady(id, user.userId, body.rulesAckVersion ?? 'v1');
       return { ready: true };
@@ -144,6 +166,7 @@ export function registerMatchRoutes(app: FastifyInstance, deps: MatchRoutesDeps)
     async (request) => {
       const user = guard.requireRole(request, 'FACILITATOR');
       const { id } = request.params as { id: string };
+      assertMatchFacilitator(deps.handle, user, id);
       const body = (request.body ?? {}) as { forceWithAbsent?: boolean };
       const result = starter.start(id, user.userId, {
         ...(body.forceWithAbsent === undefined ? {} : { forceWithAbsent: body.forceWithAbsent }),
@@ -155,14 +178,26 @@ export function registerMatchRoutes(app: FastifyInstance, deps: MatchRoutesDeps)
   app.post('/api/matches/:id/pause', async (request) => {
     const user = guard.requireRole(request, 'FACILITATOR');
     const { id } = request.params as { id: string };
-    const elapsed = lifecycle.pause(id, user.userId);
+    assertMatchFacilitator(deps.handle, user, id);
+    // Estado + evento na mesma transacao; a difusao so ocorre apos o commit.
+    const { elapsed, events } = deps.handle.transaction(() => {
+      const t = lifecycle.pause(id, user.userId);
+      return { elapsed: t, events: recordLifecycleEvent(deps.handle, id, 'MATCH_PAUSED', t) };
+    });
+    deps.publisher.publishCommitted(events);
     return { status: 'PAUSED', gameTimeMs: elapsed };
   });
 
   app.post('/api/matches/:id/resume', async (request) => {
     const user = guard.requireRole(request, 'FACILITATOR');
     const { id } = request.params as { id: string };
-    lifecycle.resume(id, user.userId);
+    assertMatchFacilitator(deps.handle, user, id);
+    const events = deps.handle.transaction(() => {
+      lifecycle.resume(id, user.userId);
+      const t = new ClockService(deps.handle).gameTimeMs(id);
+      return recordLifecycleEvent(deps.handle, id, 'MATCH_RESUMED', t);
+    });
+    deps.publisher.publishCommitted(events);
     return { status: 'RUNNING' };
   });
 
@@ -177,6 +212,7 @@ export function registerMatchRoutes(app: FastifyInstance, deps: MatchRoutesDeps)
     async (request) => {
       const user = guard.requireRole(request, 'FACILITATOR');
       const { id } = request.params as { id: string };
+      assertMatchFacilitator(deps.handle, user, id);
       const { reason } = request.body as { reason: string };
       lifecycle.cancel(id, user.userId, reason);
       return { status: 'CANCELLED' };
@@ -193,8 +229,10 @@ export function registerMatchRoutes(app: FastifyInstance, deps: MatchRoutesDeps)
    * sobre o ESTADO da sessao, nunca um pedaco do gabarito.
    */
   app.get('/api/matches/:id/leaderboard', async (request) => {
-    guard.requireUser(request);
+    const user = guard.requireUser(request);
     const { id } = request.params as { id: string };
+    // O placar e da sessao: so quem a integra, a facilita ou o admin o le.
+    assertMatchVisible(deps.handle, user, id);
     return results.buildLeaderboard(id);
   });
 

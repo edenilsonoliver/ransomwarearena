@@ -13,7 +13,8 @@ export interface RansomScreenProps {
 export function RansomScreen({ hostname, onClose }: RansomScreenProps): JSX.Element {
   return (
     <section
-      className="acme-panel acme-state-encrypted"
+      className="acme-crt-frame acme-state-encrypted"
+      style={{ color: 'var(--acme-danger)', background: '#1a0508' }}
       role="dialog"
       aria-modal="true"
       aria-labelledby="ransom-title"
@@ -43,7 +44,7 @@ export function RansomScreen({ hostname, onClose }: RansomScreenProps): JSX.Elem
         <strong>{hostname}</strong> esta indisponivel pelo restante da rodada. Nao ha acoes
         possiveis neste host.
       </p>
-      <p style={{ fontSize: 13, color: 'var(--acme-furniture)' }}>
+      <p style={{ fontSize: 13, color: 'var(--acme-danger)', opacity: 0.7 }}>
         Esta e uma tela ficticia de um exercicio de treinamento. Nenhum arquivo real foi afetado e
         nao existe pagamento, contato ou recuperacao neste cenario.
       </p>

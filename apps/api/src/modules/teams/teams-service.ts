@@ -1,9 +1,11 @@
 /**
  * Equipes e alocacao de membros (T045) — FR-006.
  *
- * Um usuario pode integrar equipes DIFERENTES ao longo do tempo, mas representa
- * exatamente UMA equipe por sessao — essa restricao e garantida no banco por
- * UNIQUE(match_id, user_id) em `match_participants`, aplicada no inicio da sessao.
+ * Um usuario pode integrar equipes DIFERENTES ao longo do tempo (o historico fica
+ * em `left_at`), mas NUNCA mais de uma equipe ativa ao mesmo tempo: `addMember`
+ * recusa quem ja integra outra equipe ativa, e o banco reforca a regra com um
+ * gatilho (migration 0007). Em consequencia, ninguem fica escalado em duas
+ * equipes da mesma sessao.
  */
 import { randomUUID } from 'node:crypto';
 import type { DatabaseHandle } from '../../db/connection.js';
@@ -69,11 +71,40 @@ export class TeamsService {
       .get(teamId, userId) as { ok: number } | undefined;
     if (already) return; // idempotente
 
+    const other = this.otherActiveTeam(userId, teamId);
+    if (other) {
+      throw new HttpError(
+        409,
+        'USER_ALREADY_IN_TEAM',
+        `${other.displayName} ja integra a equipe "${other.teamName}". Remova-o de la antes de escala-lo em outra equipe.`,
+      );
+    }
+
     this.handle.db
       .prepare(
         'INSERT INTO team_memberships (id, team_id, user_id, joined_at) VALUES (?, ?, ?, ?)',
       )
       .run(randomUUID(), teamId, userId, new Date().toISOString());
+  }
+
+  /** Outra equipe ATIVA em que o usuario ja integra (associacao vigente), se houver. */
+  otherActiveTeam(
+    userId: string,
+    exceptTeamId: string,
+  ): { teamId: string; teamName: string; displayName: string } | null {
+    const row = this.handle.db
+      .prepare(
+        `SELECT t.id AS teamId, t.name AS teamName, u.display_name AS displayName
+           FROM team_memberships tm
+           JOIN teams t ON t.id = tm.team_id
+           JOIN users u ON u.id = tm.user_id
+          WHERE tm.user_id = ? AND tm.left_at IS NULL AND t.active = 1 AND tm.team_id <> ?
+          LIMIT 1`,
+      )
+      .get(userId, exceptTeamId) as
+      | { teamId: string; teamName: string; displayName: string }
+      | undefined;
+    return row ?? null;
   }
 
   /** Encerra a associacao vigente, preservando o historico. */

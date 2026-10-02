@@ -12,6 +12,7 @@ import {
   advanceTo,
   assetInAlert,
   createHarness,
+  ordinaryPc,
   startTwoTeamMatch,
   type Harness,
   type StartedMatch,
@@ -130,8 +131,7 @@ describe('T041 idempotencia de comando', () => {
 
   it('CREATE_FILE e idempotente e nao duplica o arquivo virtual', () => {
     h.setGameTime(match.matchId, 5000);
-    const snapshot = h.snapshots.buildSnapshot(match.teamA.runId);
-    const pc = snapshot.assets.find((a) => a.role === 'BUSINESS_PC' && !a.protected)!;
+    const pc = ordinaryPc(h, match.teamA.runId);
 
     const envelope = {
       commandId: randomUUID(),

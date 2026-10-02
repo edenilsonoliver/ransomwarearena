@@ -104,6 +104,12 @@ export const createMatchBodySchema = {
         containmentWindowMs: { type: 'integer', minimum: 1000, maximum: 120000 },
         erpAlertDelayMs: { type: 'integer', minimum: 0, maximum: 120000 },
         erpWindowMs: { type: 'integer', minimum: 1000, maximum: 120000 },
+        // Duracao sorteada de uma contencao; max = 0 desliga a expiracao.
+        containmentTtlMinMs: { type: 'integer', minimum: 0, maximum: 1200000 },
+        containmentTtlMaxMs: { type: 'integer', minimum: 0, maximum: 1200000 },
+        reattackDelayMs: { type: 'integer', minimum: 0, maximum: 120000 },
+        // Maior onda do plano inicial (ativos criptografados quase juntos); 1 = um por vez.
+        maxAttackWaveSize: { type: 'integer', minimum: 1, maximum: 5 },
       },
     },
   },
@@ -194,7 +200,6 @@ export const RESPONSE_FIELD_ALLOWLIST = Object.freeze({
       'alertDeadlineMs',
       'revision',
       'fileCount',
-      'protected',
     ],
     run: [
       'runId',
@@ -217,11 +222,34 @@ export const RESPONSE_FIELD_ALLOWLIST = Object.freeze({
   }),
   FACILITATOR: Object.freeze({
     /** Acrescenta apenas dados de monitoramento em rota /admin separada. */
-    monitor: ['runId', 'teamName', 'status', 'score', 'assetsSummary', 'participants'],
+    monitor: [
+      'runId',
+      'teamName',
+      'teamColor',
+      'status',
+      'score',
+      'assetsSummary',
+      'erpEncrypted',
+      'diagnosisSolved',
+      'participants',
+    ],
   }),
   ADMIN: Object.freeze({
     user: ['userId', 'displayName', 'login', 'role', 'active', 'mustChangePassword'],
     team: ['teamId', 'name', 'color', 'active', 'members'],
+    /**
+     * Gabarito de uma rodada (FR-069/US3) — rota administrativa dedicada,
+     * JAMAIS reaproveitada pelo serializador de jogador (`PLAYER`). Os nomes
+     * de campo aqui SAO exatamente os de `FORBIDDEN_PLAYER_FIELDS`: a lista
+     * la e um limite por DESTINATARIO (jogador), nao uma proibicao absoluta.
+     */
+    scenarioTruth: [
+      'runId',
+      'teamName',
+      'patientZeroAssetId',
+      'patientZeroHostname',
+      'vector',
+    ],
   }),
 });
 

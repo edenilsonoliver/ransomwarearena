@@ -8,7 +8,14 @@
  * Iniciar com ausentes exige confirmacao explicita (FR-010).
  */
 import { useCallback, useEffect, useState } from 'react';
-import { apiClient, type AdminTeam, type MonitorView } from '../../services/api-client.js';
+import { apiClient, type AdminTeam, type MonitorView, type ScenarioTruth } from '../../services/api-client.js';
+import { HackerSkullSprite } from '../../design/sprites/HackerSkullSprite.js';
+
+const VECTOR_LABEL: Record<string, string> = {
+  PHISHING: 'Phishing (e-mail)',
+  USB: 'Pendrive USB',
+  PIRATED_SOFTWARE: 'Software pirata',
+};
 
 export function MatchManagementPanel(): JSX.Element {
   const [teams, setTeams] = useState<AdminTeam[]>([]);
@@ -19,6 +26,10 @@ export function MatchManagementPanel(): JSX.Element {
   const [teamIds, setTeamIds] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Gabarito revelado por run, apenas enquanto o admin opta por exibi-lo. */
+  const [revealedTruth, setRevealedTruth] = useState<Record<string, ScenarioTruth>>({});
+  /** Modo telao (US3): somente leitura, sem controles administrativos. */
+  const [presentationMode, setPresentationMode] = useState(false);
 
   const refreshLists = useCallback(async () => {
     const [t, m] = await Promise.all([apiClient.listTeams(), apiClient.listMatches()]);
@@ -40,6 +51,7 @@ export function MatchManagementPanel(): JSX.Element {
   // periodicamente: o lobby precisa refletir a prontidao chegando.
   useEffect(() => {
     if (!selected) return;
+    setRevealedTruth({});
     void refreshMonitor(selected).catch(() => undefined);
     const timer = window.setInterval(() => {
       void refreshMonitor(selected).catch(() => undefined);
@@ -64,7 +76,27 @@ export function MatchManagementPanel(): JSX.Element {
     [refreshLists, refreshMonitor, selected],
   );
 
+  // `Esc` sai do modo telao, como qualquer sobreposicao de tela cheia do jogo.
+  useEffect(() => {
+    if (!presentationMode) return;
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') setPresentationMode(false);
+    };
+    globalThis.document?.addEventListener('keydown', onKeyDown);
+    return () => globalThis.document?.removeEventListener('keydown', onKeyDown);
+  }, [presentationMode]);
+
   const eligible = monitor?.eligibility.eligible ?? false;
+
+  const revealTruth = useCallback(async (runId: string) => {
+    setError(null);
+    try {
+      const truth = await apiClient.scenarioTruth(runId);
+      setRevealedTruth((prev) => ({ ...prev, [runId]: truth }));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Falha ao consultar o gabarito.');
+    }
+  }, []);
 
   return (
     <section className="acme-panel" data-testid="match-management-panel">
@@ -141,11 +173,24 @@ export function MatchManagementPanel(): JSX.Element {
         ))}
       </ul>
 
-      {monitor && (
+      {monitor && presentationMode && (
+        <PresentationView monitor={monitor} onClose={() => setPresentationMode(false)} />
+      )}
+
+      {monitor && !presentationMode && (
         <div className="acme-panel" data-testid="match-monitor" style={{ marginTop: 12 }}>
-          <h3 style={{ fontSize: 16, marginTop: 0 }}>
-            {monitor.title} — estado {monitor.status}
-          </h3>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+            <h3 style={{ fontSize: 16, marginTop: 0 }}>
+              {monitor.title} — estado {monitor.status}
+            </h3>
+            <button
+              type="button"
+              data-testid="open-presentation-mode"
+              onClick={() => setPresentationMode(true)}
+            >
+              Modo telao
+            </button>
+          </div>
 
           <p data-testid="eligibility-status" style={{ fontSize: 14 }}>
             {eligible
@@ -175,19 +220,49 @@ export function MatchManagementPanel(): JSX.Element {
                   <th style={{ textAlign: 'left' }}>Estado</th>
                   <th style={{ textAlign: 'left' }}>Pontos</th>
                   <th style={{ textAlign: 'left' }}>Ativos (alerta/criptografados)</th>
+                  <th style={{ textAlign: 'left' }}>Gabarito do SIEM</th>
                 </tr>
               </thead>
               <tbody>
-                {monitor.runs.map((r) => (
-                  <tr key={r.runId}>
-                    <td>{r.teamName}</td>
-                    <td>{r.status}</td>
-                    <td>{r.score}</td>
-                    <td>
-                      {r.assetsSummary.alert}/{r.assetsSummary.encrypted} de {r.assetsSummary.total}
-                    </td>
-                  </tr>
-                ))}
+                {monitor.runs.map((r) => {
+                  const truth = revealedTruth[r.runId];
+                  return (
+                    <tr key={r.runId}>
+                      <td>{r.teamName}</td>
+                      <td>{r.status}</td>
+                      <td>{r.score}</td>
+                      <td>
+                        {r.assetsSummary.alert}/{r.assetsSummary.encrypted} de {r.assetsSummary.total}
+                      </td>
+                      <td>
+                        {truth ? (
+                          <span data-testid={`scenario-truth-${r.runId}`}>
+                            Paciente zero: <strong>{truth.patientZeroHostname}</strong> · Vetor:{' '}
+                            <strong>{VECTOR_LABEL[truth.vector] ?? truth.vector}</strong>
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            data-testid={`reveal-scenario-truth-${r.runId}`}
+                            onClick={() => {
+                              // Consulta auditada (SCENARIO_TRUTH_VIEWED): confirmar
+                              // evita revelar por clique acidental durante a sessao.
+                              if (
+                                !window.confirm(
+                                  `Ver a resposta correta do desafio do SIEM para "${r.teamName}"? A consulta fica registrada na auditoria.`,
+                                )
+                              )
+                                return;
+                              void revealTruth(r.runId);
+                            }}
+                          >
+                            Ver gabarito
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           )}
@@ -242,5 +317,177 @@ export function MatchManagementPanel(): JSX.Element {
         </div>
       )}
     </section>
+  );
+}
+
+const RUN_STATUS_LABEL: Record<string, string> = {
+  ACTIVE: 'Em andamento',
+  WON_PROTECTION: 'Vitoria por protecao',
+  LOST_ERP: 'Derrota — ERP criptografado',
+  TIMEOUT: 'Tempo encerrado',
+  CANCELLED: 'Sessao cancelada',
+};
+
+/** Melhor grade retangular (linhas x colunas) para N celulas, a mais quadrada possivel. */
+function bestGrid(count: number): { columns: number; rows: number } {
+  if (count <= 1) return { columns: 1, rows: 1 };
+  const columns = Math.ceil(Math.sqrt(count));
+  const rows = Math.ceil(count / columns);
+  return { columns, rows };
+}
+
+/**
+ * Modo telao (US3) — tela cheia, SOMENTE LEITURA, pensada para projecao
+ * enquanto as equipes disputam em suas proprias maquinas. Nenhum controle
+ * administrativo aqui (pausar/cancelar/gabarito): o unico proposito e exibir
+ * placar e progresso, com fonte grande e legivel a distancia. Os dados vem do
+ * mesmo `monitor` ja atualizado por polling a cada 3s pelo componente pai.
+ *
+ * Layout: a tela e dividida em uma grade que acomoda exatamente o numero de
+ * equipes (2 equipes -> tela ao meio, 3 -> tres partes, 4 -> quatro partes,
+ * etc.), cada uma com seu simbolo (caveira com capuz) na cor da equipe.
+ */
+function PresentationView({
+  monitor,
+  onClose,
+}: {
+  monitor: MonitorView;
+  onClose(): void;
+}): JSX.Element {
+  // Ordem estavel entre polls: por nome, nao por pontos (o grid nao "pula" de
+  // lugar a cada atualizacao; quem quiser ranking le o numero de pontos).
+  const teams = [...monitor.runs].sort((a, b) => a.teamName.localeCompare(b.teamName));
+  const { columns, rows } = bestGrid(teams.length);
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Modo telao — placar das equipes"
+      data-testid="presentation-view"
+      style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: 1000,
+        background: 'var(--acme-bg)',
+        padding: '2vh 2vw',
+        display: 'grid',
+        gridTemplateRows: 'auto 1fr',
+        gap: '1.5vh',
+      }}
+    >
+      <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+        <h2 style={{ fontSize: '3vh', margin: 0 }}>{monitor.title}</h2>
+        <button type="button" data-testid="close-presentation-mode" onClick={onClose}>
+          Sair do modo telao (Esc)
+        </button>
+      </header>
+
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: `repeat(${columns}, 1fr)`,
+          gridTemplateRows: `repeat(${rows}, 1fr)`,
+          gap: '1.5vh',
+          minHeight: 0,
+        }}
+      >
+        {teams.map((r) => (
+          <TeamPanel key={r.runId} run={r} />
+        ))}
+        {teams.length === 0 && <p style={{ fontSize: '3vh' }}>Nenhuma equipe nesta sessao.</p>}
+      </div>
+    </div>
+  );
+}
+
+function TeamPanel({ run }: { run: MonitorView['runs'][number] }): JSX.Element {
+  const lost = run.status === 'LOST_ERP' || run.erpEncrypted;
+  return (
+    <div
+      className="acme-crt-frame"
+      data-testid={`presentation-team-${run.runId}`}
+      style={{
+        display: 'grid',
+        gridTemplateRows: 'auto 1fr auto',
+        gap: '1vh',
+        padding: '1.5vh 1.5vw',
+        minHeight: 0,
+        color: run.teamColor,
+        borderColor: run.teamColor,
+        boxShadow: `inset 0 0 0 4px #05060a, inset 0 0 24px rgba(0,0,0,0.6), 0 4px 0 0 #05060a, 0 0 18px ${run.teamColor}55`,
+      }}
+    >
+      <header style={{ display: 'flex', alignItems: 'center', gap: '1vw', minWidth: 0 }}>
+        <HackerSkullSprite color={run.teamColor} size={48} />
+        <span
+          style={{
+            fontSize: '2.6vh',
+            fontWeight: 700,
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {run.teamName}
+        </span>
+      </header>
+
+      <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: '0.8vh' }}>
+        <div style={{ fontSize: '6vh', fontWeight: 700, textShadow: `0 0 10px ${run.teamColor}` }}>
+          {run.score} <span style={{ fontSize: '2.5vh' }}>pts</span>
+        </div>
+        <div style={{ fontSize: '1.8vh', opacity: 0.85 }}>{RUN_STATUS_LABEL[run.status] ?? run.status}</div>
+      </div>
+
+      <footer
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(2, 1fr)',
+          gap: '0.8vh',
+          fontSize: '1.6vh',
+        }}
+      >
+        <StatBadge
+          label="Bloqueados"
+          value={`${run.assetsSummary.isolated}/${run.assetsSummary.total}`}
+        />
+        <StatBadge
+          label="Joia da coroa (ERP)"
+          value={lost ? 'Capturada' : 'Protegida'}
+          alert={lost}
+        />
+        <StatBadge
+          label="Diagnostico do SIEM"
+          value={run.diagnosisSolved ? 'Correto' : 'Pendente'}
+          alert={!run.diagnosisSolved}
+          mild
+        />
+        <StatBadge label="Ativos no total" value={String(run.assetsSummary.total)} />
+      </footer>
+    </div>
+  );
+}
+
+/** Rotulo + valor, com cor de alerta opcional quando a noticia e ruim. */
+function StatBadge({
+  label,
+  value,
+  alert,
+  mild,
+}: {
+  label: string;
+  value: string;
+  /** Verdadeiro para um estado negativo (ERP perdido, diagnostico pendente). */
+  alert?: boolean;
+  /** Atenua o alerta (ex.: "pendente" e normal durante boa parte da rodada). */
+  mild?: boolean;
+}): JSX.Element {
+  const color = alert ? (mild ? 'var(--acme-alert)' : 'var(--acme-danger)') : 'var(--acme-success)';
+  return (
+    <div>
+      <div style={{ opacity: 0.7 }}>{label}</div>
+      <strong style={{ color }}>{value}</strong>
+    </div>
   );
 }

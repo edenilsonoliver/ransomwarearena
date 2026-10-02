@@ -2,9 +2,11 @@
  * Avaliacao de condicoes terminais (T027) — FR-029 a FR-033.
  *
  * WON_PROTECTION: todos os ativos de negocio NAO criptografados (os 10 PCs e o
- *   ERP; terminais de TI excluidos) possuem o marcador valido, E houve ao menos
- *   uma criacao valida pela propria equipe. Ativos em ALERT contam como "ainda
- *   nao criptografados"; ativos isolados contam como saudaveis.
+ *   ERP; terminais de TI excluidos) possuem o marcador valido, houve ao menos
+ *   uma criacao valida pela propria equipe, E o diagnostico do SIEM foi
+ *   acertado. Ativos em ALERT contam como "ainda nao criptografados"; ativos
+ *   isolados contam como saudaveis. Proteger tudo sem o diagnostico e apenas
+ *   um marco (ASSETS_PROTECTED): a rodada continua.
  * LOST_ERP: o ativo `role = ERP` atinge `condition = ENCRYPTED`.
  * TIMEOUT: `gameTimeMs >= roundDurationMs` sem resultado terminal previo.
  *
@@ -35,14 +37,22 @@ export function allVulnerablePcsEncrypted(state: EngineRunState): boolean {
   return vulnerable.every((a) => a.condition === 'ENCRYPTED');
 }
 
-/** True se a condicao de vitoria por protecao esta satisfeita. */
-export function isProtectionWin(state: EngineRunState): boolean {
+/**
+ * Marco de protecao: todos os ativos de negocio sobreviventes tem o marcador.
+ * Nao encerra a rodada sozinho — concede os pontos de protecao e avisa a equipe.
+ */
+export function allSurvivorsProtected(state: EngineRunState): boolean {
   // Exige ao menos uma criacao valida do marcador pela propria equipe (FR-030):
-  // o marcador pre-existente do paciente zero, por si so, nao ganha a rodada.
+  // o marcador pre-existente do paciente zero, por si so, nao conta.
   if (!state.teamCreatedMarker) return false;
   const surviving = survivingBusinessAssets(state);
   if (surviving.length === 0) return false;
   return surviving.every((a) => hasProtectionMarker(a, state.protectionMarker));
+}
+
+/** Vitoria: sobreviventes protegidos E diagnostico do SIEM acertado. */
+export function isProtectionWin(state: EngineRunState): boolean {
+  return state.diagnosisSolved && allSurvivorsProtected(state);
 }
 
 export function isErpEncrypted(state: EngineRunState): boolean {

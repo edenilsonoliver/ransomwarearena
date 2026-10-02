@@ -3,8 +3,8 @@
  *
  * Regras:
  *  1. valida a forma da submissao (paciente zero entre os 10 PCs, vetor entre as
- *     3 opcoes, >= 2 evidencias de fontes DIFERENTES pertencentes a rodada,
- *     justificativa <= 1000 caracteres);
+ *     3 opcoes, justificativa <= 1000 caracteres); evidencias vinculadas sao
+ *     OPCIONAIS, mas toda evidencia informada deve pertencer a esta rodada;
  *  2. aplica limite de 3 tentativas e cooldown de 60s por EQUIPE;
  *  3. compara paciente zero + vetor com o gabarito privado;
  *  4. concede 500 pontos UMA UNICA VEZ (dedup_key fixa por rodada);
@@ -35,7 +35,6 @@ import {
   DIAGNOSIS_COOLDOWN_MS,
   MAX_DIAGNOSIS_ATTEMPTS,
   MAX_JUSTIFICATION_LENGTH,
-  MIN_EVIDENCE_COUNT,
 } from './diagnosis-limits.js';
 
 export { DIAGNOSIS_COOLDOWN_MS, MAX_DIAGNOSIS_ATTEMPTS } from './diagnosis-limits.js';
@@ -59,6 +58,7 @@ export interface DiagnosisOutcome {
   scores: ScoreEffect[];
   /** Payload publico de `DIAGNOSIS_RESULT` (apenas para a equipe autora). */
   eventPayload: {
+    accepted: boolean;
     correct: boolean;
     attemptsUsed: number;
     attemptsRemaining: number;
@@ -147,6 +147,7 @@ export class DiagnosisHandler {
         message: DIAGNOSIS_MESSAGES.INCORRECT,
         scores: [],
         eventPayload: {
+          accepted: true,
           correct: false,
           attemptsUsed,
           attemptsRemaining,
@@ -182,6 +183,7 @@ export class DiagnosisHandler {
       message: DIAGNOSIS_MESSAGES.CORRECT,
       scores,
       eventPayload: {
+        accepted: true,
         correct: true,
         attemptsUsed,
         attemptsRemaining,
@@ -208,6 +210,7 @@ export class DiagnosisHandler {
       message,
       scores: [],
       eventPayload: {
+        accepted: false,
         correct,
         attemptsUsed: attempts.length,
         attemptsRemaining: Math.max(0, MAX_DIAGNOSIS_ATTEMPTS - attempts.length),
@@ -249,32 +252,20 @@ export class DiagnosisHandler {
       );
     }
 
+    // Evidencias vinculadas sao OPCIONAIS: vincular nenhuma, uma ou varias nao
+    // bloqueia o envio. O que permanece obrigatorio e que toda evidencia
+    // informada realmente pertenca a esta rodada (FR-049) — isso e seguranca
+    // (nao vazar/usar evidencia de outra equipe), nao uma trava de UX.
     const evidenceIds = [...new Set(payload.evidenceIds ?? [])];
-    if (evidenceIds.length < MIN_EVIDENCE_COUNT) {
-      throw new HttpError(
-        400,
-        'INSUFFICIENT_EVIDENCE',
-        'Selecione ao menos duas evidencias de fontes diferentes.',
-      );
-    }
-
-    // Pertencimento a rodada (FR-049): evidencia de outra equipe nao vale.
-    const owned = this.siem.countOwned(runId, evidenceIds);
-    if (owned !== evidenceIds.length) {
-      throw new HttpError(
-        400,
-        'EVIDENCE_NOT_IN_RUN',
-        'Uma das evidencias nao pertence a esta rodada.',
-      );
-    }
-
-    const sources = this.siem.evidenceSources(runId, evidenceIds);
-    if (sources.length < MIN_EVIDENCE_COUNT) {
-      throw new HttpError(
-        400,
-        'EVIDENCE_SAME_SOURCE',
-        'As evidencias precisam vir de fontes diferentes.',
-      );
+    if (evidenceIds.length > 0) {
+      const owned = this.siem.countOwned(runId, evidenceIds);
+      if (owned !== evidenceIds.length) {
+        throw new HttpError(
+          400,
+          'EVIDENCE_NOT_IN_RUN',
+          'Uma das evidencias nao pertence a esta rodada.',
+        );
+      }
     }
   }
 

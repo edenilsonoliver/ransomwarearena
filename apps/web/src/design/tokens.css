@@ -1,16 +1,28 @@
 /**
- * Tokens de design (T035) — paleta da secao 13.1 do documento fonte.
+ * Tokens de design (T035) — reforma retro/pixel-art estilo anos 80 (CRT verde-ambar).
  * Nunca depender somente de cor: todo estado tem rotulo textual equivalente.
+ *
+ * Fontes: sem webfont externa (CSP e' same-origin, font-src 'self' data:). O
+ * efeito "pixel/CRT" vem de pilha monoespacada + text-shadow (glow), nao de
+ * um arquivo de fonte bitmap baixado.
  */
 :root {
-  --acme-bg: #151827;
-  --acme-panel: #242b40;
-  --acme-furniture: #69738c;
-  --acme-text: #f1f5ff;
+  --acme-bg: #0b0e1a;
+  --acme-panel: #171c30;
+  --acme-furniture: #4a5578;
+  --acme-text: #e8ffe0;
   --acme-interactive: #59dce8;
-  --acme-success: #79df96;
+  --acme-success: #39ff6a;
   --acme-alert: #ffd166;
-  --acme-danger: #ff737d;
+  --acme-danger: #ff4d5e;
+
+  /* Paleta auxiliar CRT (terminais/molduras). */
+  --acme-crt-green: #39ff6a;
+  --acme-crt-amber: #ffb000;
+  --acme-crt-bg: #0a0f0a;
+  --acme-scanline: rgba(0, 0, 0, 0.18);
+  --acme-bezel: #2a2e3f;
+  --acme-bezel-shadow: #05060a;
 
   --acme-radius: 4px;
   --acme-gap: 12px;
@@ -18,8 +30,10 @@
   /* Alvo minimo de toque 44x44 (FR-062). */
   --acme-touch-target: 44px;
 
-  --acme-font-ui: 'Segoe UI', system-ui, -apple-system, sans-serif;
-  --acme-font-pixel: 'Courier New', ui-monospace, monospace;
+  --acme-font-ui: 'Courier New', ui-monospace, 'Consolas', monospace;
+  --acme-font-pixel: 'Courier New', ui-monospace, 'Consolas', monospace;
+  --acme-glow-green: 0 0 2px #0a2e12, 0 0 6px rgba(57, 255, 106, 0.55);
+  --acme-glow-amber: 0 0 2px #2e1e00, 0 0 6px rgba(255, 176, 0, 0.55);
 }
 
 * {
@@ -31,7 +45,7 @@ body {
   background: var(--acme-bg);
   color: var(--acme-text);
   font-family: var(--acme-font-ui);
-  font-size: 15px;
+  font-size: 18px;
   line-height: 1.5;
 }
 
@@ -39,7 +53,9 @@ h1,
 h2,
 h3 {
   font-family: var(--acme-font-pixel);
-  letter-spacing: 0.04em;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-shadow: var(--acme-glow-green);
 }
 
 button {
@@ -49,14 +65,22 @@ button {
   background: var(--acme-panel);
   color: var(--acme-text);
   border: 2px solid var(--acme-furniture);
-  border-radius: var(--acme-radius);
+  border-radius: 0;
+  box-shadow:
+    inset 0 0 0 2px var(--acme-bezel-shadow),
+    2px 2px 0 0 var(--acme-bezel-shadow);
   font-family: var(--acme-font-ui);
-  font-size: 14px;
+  font-size: 16px;
   cursor: pointer;
 }
 
 button:hover:not(:disabled) {
   border-color: var(--acme-interactive);
+}
+
+button:active:not(:disabled) {
+  transform: translate(1px, 1px);
+  box-shadow: inset 0 0 0 2px var(--acme-bezel-shadow);
 }
 
 button:disabled {
@@ -217,4 +241,216 @@ textarea {
   overflow: hidden;
   clip: rect(0 0 0 0);
   white-space: nowrap;
+}
+
+/*
+ * Moldura de monitor CRT retro — usada ao redor de consoles (SIEM, firewall,
+ * janela de estacao de trabalho). Scanlines sao puramente decorativas
+ * (`aria-hidden` no elemento que as desenha) e desativadas em reducao de
+ * movimento por seguranca, embora sejam estaticas (gradiente, nao animacao).
+ */
+.acme-crt-frame {
+  position: relative;
+  background: var(--acme-crt-bg);
+  border: 3px solid var(--acme-bezel);
+  border-radius: 10px;
+  box-shadow:
+    inset 0 0 0 4px var(--acme-bezel-shadow),
+    inset 0 0 24px rgba(0, 0, 0, 0.6),
+    0 4px 0 0 var(--acme-bezel-shadow);
+  padding: var(--acme-gap);
+  overflow: hidden;
+}
+
+.acme-crt-frame::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    to bottom,
+    var(--acme-scanline) 0,
+    var(--acme-scanline) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+  mix-blend-mode: multiply;
+  opacity: 0.5;
+}
+
+.acme-crt-frame--green {
+  color: var(--acme-crt-green);
+}
+
+.acme-crt-frame--green :is(input, select, textarea) {
+  background: #041006;
+  color: var(--acme-crt-green);
+  border-color: var(--acme-crt-green);
+  text-shadow: var(--acme-glow-green);
+}
+
+.acme-crt-frame--amber {
+  color: var(--acme-crt-amber);
+}
+
+.acme-crt-frame--amber :is(input, select, textarea) {
+  background: #140d00;
+  color: var(--acme-crt-amber);
+  border-color: var(--acme-crt-amber);
+  text-shadow: var(--acme-glow-amber);
+}
+
+.acme-text-glow-green {
+  text-shadow: var(--acme-glow-green);
+}
+
+.acme-text-glow-amber {
+  text-shadow: var(--acme-glow-amber);
+}
+
+/* SVGs pixel-art: bordas nitidas ao escalar, sem anti-aliasing borrado. */
+.acme-pixel-sprite {
+  image-rendering: pixelated;
+  display: block;
+}
+
+/*
+ * Telas de destaque (marco de protecao / resultado do diagnostico). A entrada
+ * e um "pop" unico, sem piscar; em reducao de movimento ela e estatica.
+ */
+.acme-overlay-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(5, 6, 10, 0.82);
+}
+
+.acme-overlay-card {
+  width: min(640px, 100%);
+  padding: clamp(20px, 4vw, 48px);
+  text-align: center;
+  background: var(--acme-crt-bg);
+  border: 6px solid currentColor;
+  box-shadow:
+    inset 0 0 0 4px var(--acme-bezel-shadow),
+    0 0 48px currentColor;
+  font-family: var(--acme-font-pixel);
+  animation: acme-overlay-pop 0.35s ease-out;
+}
+
+.acme-overlay-title {
+  margin: 0 0 16px;
+  font-size: clamp(36px, 8vw, 72px);
+  letter-spacing: 0.06em;
+  text-shadow: 0 0 16px currentColor;
+}
+
+@keyframes acme-overlay-pop {
+  from {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .acme-overlay-card {
+    animation: none;
+  }
+}
+
+:root[data-reduced-motion='true'] .acme-overlay-card {
+  animation: none;
+}
+
+/*
+ * Avisos nao bloqueantes (ex.: o agente malicioso removeu uma protecao). Ficam
+ * empilhados no canto e nao tomam o foco: o relogio segue correndo e o jogador
+ * precisa continuar agindo. Sao compactos de proposito (poucas linhas) para nao
+ * cobrir os botoes de acao. A entrada e um deslize unico; em reducao de
+ * movimento ela e estatica.
+ */
+.acme-toast-stack {
+  position: fixed;
+  right: 12px;
+  bottom: 12px;
+  z-index: 1900;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 6px;
+  width: min(380px, calc(100vw - 24px));
+  pointer-events: none;
+}
+
+.acme-toast {
+  pointer-events: auto;
+  padding: 8px 10px;
+  background: var(--acme-crt-bg);
+  color: var(--acme-danger);
+  border: 2px solid currentColor;
+  box-shadow:
+    inset 0 0 0 2px var(--acme-bezel-shadow),
+    0 0 16px currentColor;
+  font-family: var(--acme-font-pixel);
+  animation: acme-toast-in 0.25s ease-out;
+}
+
+.acme-toast-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 4px;
+}
+
+.acme-toast-title {
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  text-shadow: 0 0 8px currentColor;
+}
+
+/* O separador e o rotulo do host andam juntos e nunca quebram no hifen (ACME-RH-01). */
+.acme-toast-host {
+  white-space: nowrap;
+}
+
+.acme-toast-dismiss {
+  flex: none;
+  padding: 2px 8px;
+  font-size: 12px;
+}
+
+.acme-toast-text {
+  margin: 0;
+  color: var(--acme-text);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+@keyframes acme-toast-in {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .acme-toast {
+    animation: none;
+  }
+}
+
+:root[data-reduced-motion='true'] .acme-toast {
+  animation: none;
 }

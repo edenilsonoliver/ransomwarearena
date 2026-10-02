@@ -175,7 +175,8 @@ export class MatchStartService {
           `INSERT INTO scheduled_events (id, run_id, due_game_ms, kind, asset_id, status, payload_json)
            VALUES (?, ?, ?, ?, ?, 'PENDING', '{}')`,
         );
-        for (const planned of planInitialSchedule(scenario.targetOrder, cadence)) {
+        // Ondas sorteadas pela seed DESTA equipe: cada equipe sofre rajadas diferentes.
+        for (const planned of planInitialSchedule(scenario.targetOrder, cadence, scenario.seed)) {
           insertSched.run(randomUUID(), runId, planned.dueGameMs, planned.kind, planned.assetId);
         }
 

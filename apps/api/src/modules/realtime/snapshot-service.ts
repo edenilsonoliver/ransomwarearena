@@ -11,7 +11,6 @@ import { assertNoForbiddenFields } from '../identity/auth-middleware.js';
 import { ClockService } from '../matches/clock-service.js';
 import { FirewallService } from '../firewall/firewall-block-handler.js';
 import { RunRepository } from '../matches/run-repository.js';
-import { hasProtectionMarker } from '../../engine/asset-transitions.js';
 
 /** Janela de retencao para replay; fora dela o cliente precisa de novo snapshot. */
 export const REPLAY_RETENTION = 500;
@@ -48,9 +47,8 @@ export class SnapshotService {
       alertDeadlineMs: a.alertDeadlineMs,
       revision: a.revision,
       fileCount: a.files.length,
-      // Booleano derivado: informa que o ativo esta protegido, sem revelar QUAL
-      // arquivo cumpre esse papel (FR-040).
-      protected: hasProtectionMarker(a, state.protectionMarker),
+      // Nao ha campo "protegido": ele entregaria o paciente zero no instante 0 e,
+      // depois, confirmaria a cada tentativa se o nome de arquivo chutado e o certo.
     }));
 
     const lost = assets.filter(

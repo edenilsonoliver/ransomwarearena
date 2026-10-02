@@ -54,6 +54,9 @@ export const AUDIT_ACTIONS = Object.freeze([
   'TEAM_DELETED',
   'TEAM_MEMBER_ADDED',
   'TEAM_MEMBER_REMOVED',
+  // Consulta administrativa ao gabarito de uma rodada (nao registra o VALOR do
+  // gabarito aqui: so o fato de que foi consultado, por quem e quando).
+  'SCENARIO_TRUTH_VIEWED',
 ] as const);
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];

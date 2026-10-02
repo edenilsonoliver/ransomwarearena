@@ -160,6 +160,26 @@ export class DeactivationService {
 
   reactivateTeam(teamId: string): DeactivationResult {
     this.requireTeam(teamId);
+    // Reativar nao pode recriar a dupla pertenca: se algum integrante entrou em
+    // outra equipe ativa enquanto esta estava desativada, e preciso resolver antes.
+    const clash = this.handle.db
+      .prepare(
+        `SELECT u.display_name AS displayName, ot.name AS teamName
+           FROM team_memberships tm
+           JOIN users u ON u.id = tm.user_id
+           JOIN team_memberships om ON om.user_id = tm.user_id AND om.left_at IS NULL AND om.team_id <> tm.team_id
+           JOIN teams ot ON ot.id = om.team_id AND ot.active = 1
+          WHERE tm.team_id = ? AND tm.left_at IS NULL
+          LIMIT 1`,
+      )
+      .get(teamId) as { displayName: string; teamName: string } | undefined;
+    if (clash) {
+      throw new HttpError(
+        409,
+        'USER_ALREADY_IN_TEAM',
+        `${clash.displayName} ja integra a equipe ativa "${clash.teamName}". Remova-o de uma das equipes antes de reativar.`,
+      );
+    }
     this.handle.db
       .prepare('UPDATE teams SET active = 1, updated_at = ? WHERE id = ?')
       .run(new Date().toISOString(), teamId);

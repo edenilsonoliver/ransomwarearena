@@ -10,6 +10,7 @@
  */
 import type { RunStatus } from '@acme/contracts';
 import type { DatabaseHandle } from '../../db/connection.js';
+import { ClockService } from './clock-service.js';
 import { ScoringProjection } from './scoring-projection.js';
 
 export class TerminalResolver {
@@ -56,6 +57,9 @@ export class TerminalResolver {
    */
   finishMatchIfAllRunsEnded(matchId: string, nowUtc = new Date()): boolean {
     if (!this.allRunsFinished(matchId)) return false;
+    // Fecha o trecho corrente do relogio ANTES de mudar o status: depois de
+    // FINISHED o tempo de jogo fica congelado no ultimo valor persistido.
+    new ClockService(this.handle).checkpoint(matchId, nowUtc);
     this.handle.db
       .prepare(
         "UPDATE matches SET status = 'FINISHED', clock_anchor_utc = NULL, updated_at = ? WHERE id = ? AND status IN ('RUNNING','PAUSED')",

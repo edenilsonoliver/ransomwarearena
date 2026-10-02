@@ -92,8 +92,8 @@ export interface PublicAsset {
   revision: number;
   /** Quantidade de arquivos virtuais; nunca indica qual e a solucao (FR-040). */
   fileCount: number;
-  /** True se o ativo possui o marcador valido — derivado no servidor. */
-  protected: boolean;
+  // Deliberadamente NAO existe um campo "protegido": ele entregaria o paciente
+  // zero no instante 0 e confirmaria cada chute de nome de arquivo (FR-040).
 }
 
 /** Arquivo virtual visivel no explorador de um ativo (FR-037). */

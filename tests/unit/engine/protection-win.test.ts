@@ -37,9 +37,50 @@ function protectAllBusiness(state: EngineRunState, gameTimeMs = 1000, name = 'RA
   return lastResult;
 }
 
-describe('T038 vitoria por protecao', () => {
+/** Estado em que a equipe ja acertou o diagnostico do SIEM. */
+function solvedState(): EngineRunState {
+  return { ...buildState(), diagnosisSolved: true };
+}
+
+describe('marco de protecao sem diagnostico', () => {
+  it('proteger todos os sobreviventes NAO encerra a rodada, mas avisa e pontua', () => {
+    const out = protectAllBusiness(buildState());
+
+    expect(out.state.status).toBe('ACTIVE');
+    expect(out.state.score).toBe(500);
+    expect(out.events.filter((e) => e.type === 'ASSETS_PROTECTED')).toHaveLength(1);
+    expect(out.events.find((e) => e.type === 'RUN_ENDED')).toBeUndefined();
+  });
+
+  it('o marco acontece uma unica vez', () => {
+    const protectedState = protectAllBusiness(buildState()).state;
+    const target = protectedState.assets.find((a) => a.role === 'BUSINESS_PC')!;
+    const again = applyCommand(
+      protectedState,
+      { type: 'CREATE_FILE', assetId: target.assetId, name: 'rafua' },
+      2000,
+      CTX,
+    );
+    expect(again.events.filter((e) => e.type === 'ASSETS_PROTECTED')).toHaveLength(0);
+    expect(again.state.score).toBe(500);
+  });
+
+  it('o diagnostico correto depois do marco encerra com vitoria, sem pontuar a protecao de novo', () => {
+    const protectedState = protectAllBusiness(buildState()).state;
+    const out = advanceTime({ ...protectedState, diagnosisSolved: true }, 2000);
+
+    expect(out.state.status).toBe('WON_PROTECTION');
+    expect(out.state.score).toBe(500);
+    expect(out.events.filter((e) => e.type === 'ASSETS_PROTECTED')).toHaveLength(0);
+    expect(out.events.find((e) => e.type === 'RUN_ENDED')?.payload).toMatchObject({
+      status: 'WON_PROTECTION',
+    });
+  });
+});
+
+describe('T038 vitoria por protecao (com diagnostico resolvido)', () => {
   it('concede 500 pontos e status WON_PROTECTION uma unica vez', () => {
-    const base = buildState();
+    const base = solvedState();
     const out = protectAllBusiness(base);
 
     expect(out.state.status).toBe('WON_PROTECTION');
@@ -72,7 +113,7 @@ describe('T038 vitoria por protecao', () => {
   });
 
   it('os terminais de TI estao FORA da verificacao de vitoria', () => {
-    const base = buildState();
+    const base = solvedState();
     const out = protectAllBusiness(base);
     expect(out.state.status).toBe('WON_PROTECTION');
     // Nenhum console de TI recebeu o marcador.
@@ -130,7 +171,7 @@ describe('T038 vitoria por protecao', () => {
   });
 
   it('vence com ativos perdidos e informa quantos foram perdidos', () => {
-    const base = buildState();
+    const base = solvedState();
     // Deixa o primeiro PC ser criptografado.
     const afterLoss = advanceTime(base, base.cadence.firstAlertMs + base.cadence.containmentWindowMs);
     const lost = afterLoss.state.assets.filter((a) => a.condition === 'ENCRYPTED');
@@ -143,7 +184,7 @@ describe('T038 vitoria por protecao', () => {
   });
 
   it('cancela eventos futuros e congela a pontuacao ao vencer', () => {
-    const base = buildState();
+    const base = solvedState();
     const out = protectAllBusiness(base);
     expect(out.state.scheduled.every((e) => e.status !== 'PENDING')).toBe(true);
 
@@ -155,7 +196,7 @@ describe('T038 vitoria por protecao', () => {
   });
 
   it('rejeita comandos apos o encerramento da rodada', () => {
-    const base = buildState();
+    const base = solvedState();
     const won = protectAllBusiness(base).state;
     const target = won.assets.find((a) => a.role === 'BUSINESS_PC')!;
     const out = applyCommand(

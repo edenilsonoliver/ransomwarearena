@@ -7,7 +7,9 @@
  *
  * O que e verificado, para CADA um dos tres vetores:
  *  - volume entre 250 e 400 eventos (FR-042);
- *  - os seis elos essenciais da cadeia causal existem (FR-045);
+ *  - os cinco primeiros elos da cadeia causal existem na largada (FR-045); o 6o
+ *    (criptografia dos pares) nasce com a criptografia real e nunca antecipa a
+ *    agenda de ataques;
  *  - a cadeia e UNICA: nenhum outro host tem elo de intrusao igualmente
  *    plausivel (FR-045);
  *  - os tres canais de vetor tem ruido benigno (FR-046);
@@ -15,7 +17,11 @@
  */
 import { describe, expect, it } from 'vitest';
 import { ATTACK_VECTORS, LOG_SOURCES, type AttackVector } from '@acme/contracts';
-import { generateSiemLogs, CHAIN_LINKS } from '../../../apps/api/src/scenarios/siem-log-generator.js';
+import {
+  buildPeerEncryptionLog,
+  generateSiemLogs,
+  INITIAL_CHAIN_LINKS,
+} from '../../../apps/api/src/scenarios/siem-log-generator.js';
 import { VECTOR_TEMPLATES } from '../../../apps/api/src/scenarios/vector-templates.js';
 import { OFFICE_INVENTORY } from '../../../apps/api/src/scenarios/inventory.js';
 import { DEFAULT_CADENCE } from '../../../apps/api/src/engine/state.js';
@@ -95,12 +101,59 @@ describe('gerador de eventos do SIEM — volume e ruido (FR-042, FR-046)', () =>
 
 describe('cadeia causal comprovavel e unica (FR-045)', () => {
   for (const vector of ATTACK_VECTORS) {
-    it(`os seis elos essenciais existem para ${vector}`, () => {
+    it(`os cinco elos iniciais existem na largada para ${vector}`, () => {
       const { logs } = generateFor(vector);
-      for (const link of CHAIN_LINKS) {
+      for (const link of INITIAL_CHAIN_LINKS) {
         const found = logs.filter((l) => l.chainLink === link);
         expect(found.length, `elo ${link} ausente`).toBeGreaterThan(0);
       }
+    });
+
+    it(`a largada NAO traz registros de criptografia nem o horario dos ataques para ${vector}`, () => {
+      const { logs, assets } = generateFor(vector);
+      // Nenhum registro de criptografia dos pares antes de ela acontecer...
+      expect(logs.filter((l) => l.eventType === 'MASS_FILE_RENAME')).toHaveLength(0);
+      expect(logs.filter((l) => l.chainLink === 'PEER_ENCRYPTION')).toHaveLength(0);
+      // ... e nenhum timestamp coincide com a agenda de ataques planejada.
+      const epoch = Date.UTC(2026, 2, 16, 11, 0, 0);
+      const planned = new Set(
+        Array.from(
+          { length: assets.filter((a) => a.role === 'BUSINESS_PC').length - 1 },
+          (_, i) =>
+            epoch + DEFAULT_CADENCE.firstAlertMs + i * DEFAULT_CADENCE.alertIntervalMs,
+        ),
+      );
+      expect(logs.filter((l) => planned.has(Date.parse(l.timestampUtc)))).toHaveLength(0);
+    });
+
+    it(`o registro de criptografia nasce com o host, no horario real, para ${vector}`, () => {
+      const { patientZero, assets } = generateFor(vector, 'CTB-01', 'seed-fixa-1');
+      const peer = assets.find((a) => a.inventoryCode === 'FIN-02')!;
+      const input = {
+        runId: RUN_ID,
+        seed: 'seed-fixa-1',
+        vector,
+        protectionMarker: PROTECTION_MARKER_V1,
+        asset: peer,
+        gameTimeMs: 123_456,
+      };
+      const log = buildPeerEncryptionLog(input);
+      expect(log.chainLink).toBe('PEER_ENCRYPTION');
+      expect(log.assetId).toBe(peer.assetId);
+      expect(log.assetId).not.toBe(patientZero.assetId);
+      expect(log.eventType).toBe('MASS_FILE_RENAME');
+      // Horario e disponibilidade = instante da criptografia (nunca no futuro).
+      expect(log.availableAtGameMs).toBe(123_456);
+      expect(Date.parse(log.timestampUtc)).toBe(Date.UTC(2026, 2, 16, 11, 0, 0) + 123_456);
+      // Deterministico para a mesma seed/host; muda com o host.
+      expect(JSON.stringify(buildPeerEncryptionLog(input))).toBe(JSON.stringify(log));
+      const other = buildPeerEncryptionLog({
+        ...input,
+        asset: assets.find((a) => a.inventoryCode === 'RH-01')!,
+      });
+      expect(other.logId).not.toBe(log.logId);
+      // Sem campo de gabarito.
+      expect(JSON.stringify(log.structured)).not.toMatch(/patient|paciente|vector/i);
     });
 
     it(`a acao inicial pertence ao usuario ficticio do paciente zero para ${vector}`, () => {
@@ -153,11 +206,8 @@ describe('cadeia causal comprovavel e unica (FR-045)', () => {
       expect(encryptedAtPz).toHaveLength(0);
     });
 
-    it(`os demais hosts mostram ausencia do marcador com criptografia simulada para ${vector}`, () => {
+    it(`os demais hosts mostram ausencia do marcador na consulta ao diretorio para ${vector}`, () => {
       const { logs, patientZero } = generateFor(vector);
-      const peers = logs.filter((l) => l.chainLink === 'PEER_ENCRYPTION');
-      expect(peers.length).toBeGreaterThan(0);
-      for (const log of peers) expect(log.assetId).not.toBe(patientZero.assetId);
       const absent = logs.filter(
         (l) => l.chainLink === 'MARKER_PROBE' && l.structured['result'] === 'NOT_FOUND',
       );
@@ -248,7 +298,7 @@ describe('determinismo e disponibilidade (FR-043)', () => {
     expect(JSON.stringify(a.logs)).not.toBe(JSON.stringify(b.logs));
   });
 
-  it('todas as pistas essenciais estao disponiveis desde o inicio da rodada', () => {
+  it('os elos iniciais estao disponiveis desde o inicio da rodada', () => {
     for (const vector of ATTACK_VECTORS) {
       const { logs } = generateFor(vector);
       const essentials = logs.filter((l) => l.chainLink !== null);

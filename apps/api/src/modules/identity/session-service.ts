@@ -52,8 +52,29 @@ export function sessionCookieOptions(): CookieOptions {
   };
 }
 
+/** Avisa quem mantem conexoes vivas (WebSocket) que as sessoes de um usuario foram revogadas. */
+export type SessionRevokedListener = (userId: string) => void;
+
 export class SessionService {
+  private readonly revokedListeners = new Set<SessionRevokedListener>();
+
   constructor(private readonly handle: DatabaseHandle) {}
+
+  /** Registra um ouvinte de revogacao; devolve a funcao que o remove. */
+  onRevoked(listener: SessionRevokedListener): () => void {
+    this.revokedListeners.add(listener);
+    return () => this.revokedListeners.delete(listener);
+  }
+
+  private notifyRevoked(userId: string): void {
+    for (const listener of this.revokedListeners) {
+      try {
+        listener(userId);
+      } catch {
+        /* um ouvinte com defeito nunca impede a revogacao */
+      }
+    }
+  }
 
   /** Cria uma sessao nova para o usuario e revoga as anteriores (rotacao). */
   issue(userId: string, now = new Date()): IssuedSession {
@@ -73,6 +94,8 @@ export class SessionService {
         .run(sessionId, hashToken(token), userId, now.toISOString(), expiresAt);
     });
 
+    // As sessoes anteriores foram revogadas na rotacao: conexoes vivas delas caem.
+    this.notifyRevoked(userId);
     return { token, sessionId, expiresAt };
   }
 
@@ -115,9 +138,13 @@ export class SessionService {
   /** Revoga a sessao de um token. Idempotente (FR: logout idempotente). */
   revokeByToken(token: string | undefined, now = new Date()): void {
     if (!token) return;
+    const owner = this.handle.db
+      .prepare('SELECT user_id AS userId FROM auth_sessions WHERE token_hash = ?')
+      .get(hashToken(token)) as { userId: string } | undefined;
     this.handle.db
       .prepare('UPDATE auth_sessions SET revoked_at = ? WHERE token_hash = ? AND revoked_at IS NULL')
       .run(now.toISOString(), hashToken(token));
+    if (owner) this.notifyRevoked(owner.userId);
   }
 
   /** Revoga todas as sessoes de um usuario (troca de senha, desativacao). */
@@ -125,6 +152,7 @@ export class SessionService {
     this.handle.db
       .prepare('UPDATE auth_sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL')
       .run(now.toISOString(), userId);
+    this.notifyRevoked(userId);
   }
 
   /** Gera um token CSRF vinculado a sessao (padrao double-submit cookie). */

@@ -4,7 +4,12 @@
  * Nenhum teste do motor espera tempo real: o `gameTimeMs` e sempre passado
  * explicitamente, conforme o contrato puro de `engine.ts`.
  */
-import { DEFAULT_CADENCE, type EngineAsset, type EngineRunState } from '../../../apps/api/src/engine/state.js';
+import {
+  DEFAULT_CADENCE,
+  type EngineAsset,
+  type EngineRunState,
+  type RoundCadence,
+} from '../../../apps/api/src/engine/state.js';
 import { planInitialSchedule } from '../../../apps/api/src/engine/attack-schedule.js';
 import type { EngineScheduledEvent } from '../../../apps/api/src/engine/state.js';
 
@@ -56,6 +61,8 @@ export interface StateOptions {
   /** Ordem dos PCs vulneraveis; default = ordem do inventario sem o paciente zero. */
   targetOrder?: string[];
   withSchedule?: boolean;
+  /** Sobrescritas pontuais da cadencia (o default e `DEFAULT_CADENCE`). */
+  cadence?: Partial<RoundCadence>;
 }
 
 export function buildState(options: StateOptions = {}): EngineRunState {
@@ -81,11 +88,13 @@ export function buildState(options: StateOptions = {}): EngineRunState {
     runId: RUN_ID,
     status: 'ACTIVE',
     score: 0,
-    cadence: { ...DEFAULT_CADENCE },
+    cadence: { ...DEFAULT_CADENCE, ...options.cadence },
     assets,
     scheduled,
     protectionMarker: MARKER,
+    scenarioSeed: 'seed-de-teste',
     teamCreatedMarker: false,
+    diagnosisSolved: false,
     patientZeroAssetId,
     endedAtGameMs: null,
     endReason: null,

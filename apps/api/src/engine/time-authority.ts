@@ -22,6 +22,7 @@ const KIND_PRIORITY: Record<ScheduledEventKind, number> = {
   ENCRYPT_DEADLINE: 1, // criptografia antes de acao de jogador
   ERP_FINAL_ALERT: 2,
   ALERT_START: 3,
+  CONTAINMENT_EXPIRE: 4,
 };
 
 /**

@@ -31,18 +31,20 @@ export const RULES_TITLE = 'ACME SOB ATAQUE';
 export const RULES_BADGE = 'EXERCICIO SIMULADO — NENHUM ARQUIVO REAL SERA AFETADO';
 
 /**
- * Texto pronto para implementacao da secao 9, paragrafo a paragrafo.
- * Exportado para permitir assercao automatizada de ausencia de segredos.
+ * Texto das regras, paragrafo a paragrafo, refletindo o jogo como ele funciona
+ * (secao 9 do documento fonte, atualizada). Exportado para permitir assercao
+ * automatizada de ausencia de segredos.
  */
 export const RULES_PARAGRAPHS: readonly string[] = Object.freeze([
   'Uma intrusao atingiu a ACME. Ha atividade suspeita na rede, e seus arquivos correm risco. Sua equipe tem ate 20 minutos para conter o ataque e investigar o que aconteceu.',
-  'Quando uma maquina comecar a piscar, voces terao 15 segundos para agir. Depois disso, ela sera criptografada e ficara indisponivel.',
+  'Quando uma maquina comecar a piscar, voces terao 10 segundos para agir. Depois disso, ela sera criptografada e ficara indisponivel. Os ataques podem vir em rajadas: ate 3 maquinas podem comecar a piscar quase ao mesmo tempo, com apenas milissegundos de diferenca, e cada uma tem os seus proprios 10 segundos. Dividam as tarefas e nao percam tempo.',
   'Para conter uma maquina em alerta, criem e ativem uma regra de bloqueio no firewall, acessivel na sala de TI, ou abram o computador e desativem sua placa de rede.',
-  'Cada isolamento pelo firewall vale 10 pontos. Pela placa de rede, 5 pontos. A mesma maquina pontua uma unica vez. O isolamento so fica disponivel durante o alerta.',
-  'Usem o SIEM para correlacionar horarios, usuarios e eventos. Registrem no painel de investigacao o paciente zero e a forma de entrada do ataque. Um diagnostico correto vale 500 pontos adicionais.',
-  'Ha uma fraqueza neste ataque que pode ser descoberta pela investigacao. Aplicar a protecao correta a todos os PCs e ao ERP ainda nao criptografados vale 500 pontos e encerra sua rodada com vitoria. Maquinas isoladas tambem precisam dessa protecao.',
+  'Cada isolamento pelo firewall vale 10 pontos. Pela placa de rede, 5 pontos. A mesma maquina pontua uma unica vez, mesmo que seja isolada de novo. O isolamento so fica disponivel durante o alerta.',
+  'Isolar nao resolve de vez. Depois de um tempo sorteado, que muda a cada maquina e a cada isolamento, o agente malicioso desfaz o bloqueio: um aviso aparece na tela, a maquina volta a ficar suscetivel e logo em seguida pode ser atacada de novo. Fiquem atentos aos avisos.',
+  'Usem o SIEM para correlacionar horarios, usuarios e eventos. Registrem no painel de investigacao o paciente zero e a forma de entrada do ataque. Vincular evidencias ao diagnostico e opcional. Um diagnostico correto vale 500 pontos adicionais. A equipe tem 3 tentativas, com 60 segundos de espera depois de cada erro.',
+  'Ha uma fraqueza neste ataque que pode ser descoberta pela investigacao. A protecao correta e definitiva: uma maquina protegida deixa de ser atacada, mesmo que o isolamento dela seja desfeito. Aplicar a protecao correta a todos os PCs e ao ERP ainda nao criptografados vale 500 pontos. Maquinas isoladas tambem precisam dessa protecao. A rodada termina com vitoria quando a protecao estiver completa E o diagnostico do SIEM estiver correto; caso contrario, segue ate o fim do tempo.',
   'O ERP e o ultimo alvo. Sua criptografia encerra a rodada com derrota. Uma estacao que parece normal pode conter pistas importantes; aparencia nao comprova ausencia de comprometimento.',
-  'Os integrantes compartilham acoes e pontuacao em tempo real. Dividam as tarefas. Enviem o diagnostico antes de concluir a protecao final, pois o encerramento congela a pontuacao.',
+  'Os integrantes compartilham acoes e pontuacao em tempo real. Dividam as tarefas. O encerramento da rodada congela a pontuacao.',
   'A classificacao da sessao sera definida pelos pontos. O tempo comeca quando o facilitador iniciar a partida. Voces podem reabrir estas regras pelo botao "Ajuda".',
 ]);
 

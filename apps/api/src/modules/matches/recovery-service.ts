@@ -5,13 +5,14 @@
  * no ultimo tempo de jogo persistido de forma consistente. Como
  * `active_elapsed_ms` so acumula o tempo em que a sessao esteve RUNNING, o
  * periodo de indisponibilidade simplesmente nao e contado — logo nao e
- * descontado da janela de 15s de nenhum alerta pendente.
+ * descontado da janela de 10s de nenhum alerta pendente.
  *
  * O facilitador precisa retomar explicitamente a sessao.
  */
 import { randomUUID } from 'node:crypto';
 import type { DatabaseHandle } from '../../db/connection.js';
 import { ClockService } from './clock-service.js';
+import { recordLifecycleEvent } from './match-announcements.js';
 import { ScoringProjection } from './scoring-projection.js';
 
 export interface RecoveredMatch {
@@ -51,6 +52,9 @@ export class RecoveryService {
 
         // Reprojeta o placar a partir de score_events (fonte contabil).
         this.scoring.reprojectMatch(match.id);
+
+        // Quem reconectar recebe a pausa por replay (ninguem esta conectado agora).
+        recordLifecycleEvent(this.handle, match.id, 'MATCH_PAUSED', match.active_elapsed_ms);
 
         this.handle.db
           .prepare(

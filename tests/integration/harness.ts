@@ -16,6 +16,7 @@ import { TeamsService } from '../../apps/api/src/modules/teams/teams-service.js'
 import { SnapshotService } from '../../apps/api/src/modules/realtime/snapshot-service.js';
 import { RunRepository } from '../../apps/api/src/modules/matches/run-repository.js';
 import { ClockService } from '../../apps/api/src/modules/matches/clock-service.js';
+import type { RoundCadence } from '../../apps/api/src/engine/state.js';
 
 export interface Harness {
   handle: DatabaseHandle;
@@ -92,7 +93,11 @@ export interface StartedMatch {
 }
 
 /** Cria 2 equipes de 2 jogadores, uma sessao, e inicia a partida. */
-export function startTwoTeamMatch(h: Harness, seeds?: Record<string, string>): StartedMatch {
+export function startTwoTeamMatch(
+  h: Harness,
+  seeds?: Record<string, string>,
+  config?: Partial<RoundCadence>,
+): StartedMatch {
   const facilitatorId = h.createUser('facilitador', 'FACILITATOR');
   const teamA = h.teams.create({ name: `Equipe A ${randomUUID().slice(0, 6)}` });
   const teamB = h.teams.create({ name: `Equipe B ${randomUUID().slice(0, 6)}` });
@@ -106,6 +111,10 @@ export function startTwoTeamMatch(h: Harness, seeds?: Record<string, string>): S
     title: 'Sessao de teste',
     teamIds: [teamA.teamId, teamB.teamId],
     createdBy: facilitatorId,
+    // O jogo real usa ondas de ate 3 ativos sorteadas por seed (horarios variaveis). Os
+    // testes de integracao partem do plano SEQUENTIAL (um ataque a cada 75 s) para serem
+    // deterministicos; quem testa ondas pede `{ maxAttackWaveSize: 3 }` explicitamente.
+    config: { maxAttackWaveSize: 1, ...config },
   });
   h.lifecycle.openLobby(match.matchId);
   for (const p of [...playersA, ...playersB]) h.lifecycle.markReady(match.matchId, p);
@@ -129,7 +138,56 @@ export function advanceTo(h: Harness, match: StartedMatch, gameTimeMs: number): 
   h.dispatcher.advanceRun(match.teamB.runId, match.matchId);
 }
 
+/** True se o ativo tem o arquivo marcador (verificacao direta no banco; jogadores nao tem esse campo). */
+export function hasMarker(h: Harness, assetId: string): boolean {
+  return (
+    h.handle.db
+      .prepare("SELECT 1 AS ok FROM virtual_files WHERE asset_id = ? AND normalized_name = 'rafua'")
+      .get(assetId) !== undefined
+  );
+}
+
+/** Primeiro PC de negocio da run que NAO e o paciente zero (alvo "comum" para testes). */
+export function ordinaryPc(h: Harness, runId: string) {
+  const pz = (
+    h.handle.db.prepare('SELECT patient_zero_asset_id AS id FROM run_scenarios WHERE run_id = ?').get(runId) as {
+      id: string;
+    }
+  ).id;
+  return h.snapshots
+    .buildSnapshot(runId)
+    .assets.find((a) => a.role === 'BUSINESS_PC' && a.assetId !== pz)!;
+}
+
 /** Primeiro ativo em ALERT de uma run, ou undefined. */
 export function assetInAlert(h: Harness, runId: string) {
   return h.snapshots.buildSnapshot(runId).assets.find((a) => a.condition === 'ALERT');
+}
+
+/**
+ * Envia o diagnostico CORRETO da run (lendo o gabarito direto do banco, o que
+ * so um teste pode fazer). Necessario para fechar a vitoria por protecao.
+ */
+export function submitCorrectDiagnosis(
+  h: Harness,
+  match: StartedMatch,
+  runId: string,
+  actorId: string,
+) {
+  const truth = h.handle.db
+    .prepare('SELECT patient_zero_asset_id AS pz, vector FROM run_scenarios WHERE run_id = ?')
+    .get(runId) as { pz: string; vector: 'PHISHING' | 'USB' | 'PIRATED_SOFTWARE' };
+  return h.dispatcher.dispatch(
+    {
+      commandId: randomUUID(),
+      type: 'SUBMIT_DIAGNOSIS',
+      payload: {
+        patientZeroAssetId: truth.pz,
+        vector: truth.vector,
+        evidenceIds: [],
+        justification: 'Diagnostico de teste.',
+      },
+    },
+    { runId, matchId: match.matchId, actorId },
+  );
 }

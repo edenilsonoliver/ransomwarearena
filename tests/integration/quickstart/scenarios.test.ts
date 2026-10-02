@@ -16,7 +16,9 @@ import {
   advanceTo,
   assetInAlert,
   createHarness,
+  hasMarker,
   startTwoTeamMatch,
+  submitCorrectDiagnosis,
   type Harness,
   type StartedMatch,
 } from '../harness.js';
@@ -24,9 +26,21 @@ import {
 const { firstAlertMs, alertIntervalMs, containmentWindowMs, erpAlertDelayMs, erpWindowMs } =
   DEFAULT_CADENCE;
 
-/** Instante em que o n-esimo alerta (1-based) expira sem contencao. */
+/** Instante em que o n-esimo alerta (1-based) expira sem contencao (plano sequencial). */
 const encryptionTimeOf = (n: number): number =>
   firstAlertMs + (n - 1) * alertIntervalMs + containmentWindowMs;
+
+/**
+ * Instante em que o ULTIMO PC planejado de uma run expira sem contencao. O plano
+ * agrupa ataques em ondas sorteadas pela seed da equipe, entao esse horario vem da
+ * agenda real da run, nao de uma conta fixa.
+ */
+const lastPlannedEncryption = (h: Harness, runId: string): number =>
+  ((
+    h.handle.db
+      .prepare("SELECT MAX(due_game_ms) AS due FROM scheduled_events WHERE run_id = ? AND kind = 'ALERT_START'")
+      .get(runId) as { due: number }
+  ).due) + containmentWindowMs;
 
 describe('quickstart: cenarios de ponta a ponta', () => {
   let h: Harness;
@@ -99,7 +113,7 @@ describe('quickstart: cenarios de ponta a ponta', () => {
     expect(h.snapshots.listFiles(match.teamA.runId, target.assetId)).toBeNull();
   });
 
-  it('cenario 4: vitoria por protecao concede +500 e cancela eventos futuros', () => {
+  it('cenario 4: proteger tudo e marco (+500); diagnostico correto fecha a vitoria e cancela eventos futuros', () => {
     h.publisher.subscribe(match.teamA.runId, (e) => received.push(e));
     h.setGameTime(match.matchId, 5000);
 
@@ -121,9 +135,19 @@ describe('quickstart: cenarios de ponta a ponta', () => {
       );
     }
 
+    // Proteger tudo e um marco: +500 e aviso, mas a rodada CONTINUA.
+    const protectedSnap = h.snapshots.buildSnapshot(match.teamA.runId);
+    expect(protectedSnap.status).toBe('ACTIVE');
+    expect(protectedSnap.score).toBe(500);
+    expect(received.filter((e) => e.type === 'ASSETS_PROTECTED')).toHaveLength(1);
+    expect(received.find((e) => e.type === 'RUN_ENDED')).toBeUndefined();
+
+    // O diagnostico correto fecha a vitoria.
+    submitCorrectDiagnosis(h, match, match.teamA.runId, match.teamA.players[0]!);
+
     const final = h.snapshots.buildSnapshot(match.teamA.runId);
     expect(final.status).toBe('WON_PROTECTION');
-    expect(final.score).toBe(500);
+    expect(final.score).toBe(1000);
 
     const ended = received.find((e) => e.type === 'RUN_ENDED');
     expect(ended?.payload).toMatchObject({ status: 'WON_PROTECTION', lostAssetsCount: 0 });
@@ -138,10 +162,10 @@ describe('quickstart: cenarios de ponta a ponta', () => {
       (a) => a.role === 'SECURITY_CONSOLE' || a.role === 'SIEM_CONSOLE',
     );
     expect(it).toHaveLength(2);
-    expect(it.every((a) => !a.protected)).toBe(true);
+    expect(it.every((a) => !hasMarker(h, a.assetId))).toBe(true);
 
     // O placar reflete a pontuacao sem expor gabarito.
-    expect(h.repo.projectScore(match.teamA.runId)).toBe(500);
+    expect(h.repo.projectScore(match.teamA.runId)).toBe(1000);
   });
 
   it('cenario 5: perder os 9 PCs leva ao alerta final do ERP e a derrota', () => {
@@ -154,22 +178,24 @@ describe('quickstart: cenarios de ponta a ponta', () => {
       h.dispatcher.advanceRun(match.teamA.runId, match.matchId);
     };
 
-    advanceA(encryptionTimeOf(9));
+    advanceA(lastPlannedEncryption(h, match.teamA.runId));
     const afterPcs = h.snapshots.buildSnapshot(match.teamA.runId);
     expect(afterPcs.assets.filter((a) => a.condition === 'ENCRYPTED')).toHaveLength(9);
     // O paciente zero segue intacto.
-    expect(afterPcs.assets.filter((a) => a.role === 'BUSINESS_PC' && a.protected)).toHaveLength(1);
+    expect(
+      afterPcs.assets.filter((a) => a.role === 'BUSINESS_PC' && hasMarker(h, a.assetId)),
+    ).toHaveLength(1);
 
     // O ERP entra em alerta final.
-    advanceA(encryptionTimeOf(9) + erpAlertDelayMs);
+    advanceA(lastPlannedEncryption(h, match.teamA.runId) + erpAlertDelayMs);
     const erpAlert = h.snapshots
       .buildSnapshot(match.teamA.runId)
       .assets.find((a) => a.role === 'ERP');
     expect(erpAlert?.condition).toBe('ALERT');
 
-    // Sem contencao em 15s: derrota. Apenas a run da equipe A e avancada aqui,
+    // Sem contencao em 10s: derrota. Apenas a run da equipe A e avancada aqui,
     // para demonstrar que o desfecho de uma equipe nao depende da outra.
-    h.setGameTime(match.matchId, encryptionTimeOf(9) + erpAlertDelayMs + erpWindowMs);
+    h.setGameTime(match.matchId, lastPlannedEncryption(h, match.teamA.runId) + erpAlertDelayMs + erpWindowMs);
     h.dispatcher.advanceRun(match.teamA.runId, match.matchId);
 
     const final = h.snapshots.buildSnapshot(match.teamA.runId);
@@ -185,13 +211,13 @@ describe('quickstart: cenarios de ponta a ponta', () => {
   });
 
   it('o ERP salvo por isolamento mantem a rodada em andamento', () => {
-    advanceTo(h, match, encryptionTimeOf(9) + erpAlertDelayMs);
+    advanceTo(h, match, lastPlannedEncryption(h, match.teamA.runId) + erpAlertDelayMs);
     const erp = h.snapshots
       .buildSnapshot(match.teamA.runId)
       .assets.find((a) => a.role === 'ERP')!;
     expect(erp.condition).toBe('ALERT');
 
-    h.setGameTime(match.matchId, encryptionTimeOf(9) + erpAlertDelayMs + 2000);
+    h.setGameTime(match.matchId, lastPlannedEncryption(h, match.teamA.runId) + erpAlertDelayMs + 2000);
     const receipt = h.dispatcher.dispatch(
       {
         commandId: randomUUID(),

@@ -8,6 +8,9 @@
 import { useEffect, useState } from 'react';
 import type { PublicAsset } from '@acme/contracts';
 import { initMotionPreferences, readMotionPreference } from '../../design/motion-preferences.js';
+import { PcSprite, type PcVisualState } from '../../design/sprites/PcSprite.js';
+import { ServerSprite } from '../../design/sprites/ServerSprite.js';
+import { OfficeBackdrop } from '../../design/sprites/OfficeBackdrop.js';
 
 export interface OfficeMapProps {
   assets: PublicAsset[];
@@ -35,6 +38,14 @@ function stateClass(asset: PublicAsset, reducedMotion: boolean): string {
     return reducedMotion ? 'acme-state-alert acme-state-alert-static' : 'acme-state-alert';
   if (asset.connectivity !== 'CONNECTED') return 'acme-state-isolated';
   return 'acme-state-normal';
+}
+
+/** Estado visual do sprite — mesma precedencia logica de `stateClass` (FR-060). */
+function spriteState(asset: PublicAsset): PcVisualState {
+  if (asset.condition === 'ENCRYPTED') return 'encrypted';
+  if (asset.condition === 'ALERT') return 'alert';
+  if (asset.connectivity !== 'CONNECTED') return 'isolated';
+  return 'normal';
 }
 
 /** Setor derivado do codigo de inventario, para agrupar as ilhas de mesas. */
@@ -121,7 +132,8 @@ export function OfficeMap({ assets, selectedAssetId, onSelect }: OfficeMapProps)
   const alerts = assets.filter((a) => a.condition === 'ALERT');
 
   return (
-    <section aria-label="Mapa do escritorio ACME">
+    <section aria-label="Mapa do escritorio ACME" style={{ position: 'relative' }}>
+      <OfficeBackdrop />
       <h2>Escritorio ACME</h2>
       {/*
        * Anuncio de alertas importantes. O texto cita apenas a QUANTIDADE e os
@@ -138,7 +150,7 @@ export function OfficeMap({ assets, selectedAssetId, onSelect }: OfficeMapProps)
       </p>
 
       {SECTOR_ORDER.filter((s) => bySector.has(s)).map((sector) => (
-        <div key={sector} style={{ marginBottom: 'var(--acme-gap)' }}>
+        <div key={sector} style={{ marginBottom: 'var(--acme-gap)', position: 'relative', zIndex: 1 }}>
           <h3 style={{ fontSize: 14, margin: '8px 0' }}>{sector}</h3>
           <div
             style={{
@@ -161,23 +173,36 @@ export function OfficeMap({ assets, selectedAssetId, onSelect }: OfficeMapProps)
                 data-reduced-motion={asset.condition === 'ALERT' ? String(reducedMotion) : undefined}
                 onClick={() => onSelect(asset.assetId)}
                 onKeyDown={(event) => handleKeyDown(event, asset.assetId)}
-                style={{ textAlign: 'left', display: 'block' }}
+                style={{ textAlign: 'left', display: 'flex', gap: 8, alignItems: 'flex-start' }}
               >
-                <strong style={{ fontFamily: 'var(--acme-font-pixel)' }}>{asset.hostname}</strong>
-                <br />
-                <span style={{ fontSize: 12, color: 'var(--acme-furniture)' }}>
-                  {asset.ip} · {asset.fictionalUser}
-                </span>
-                <br />
-                <span style={{ fontSize: 12 }}>{stateLabel(asset)}</span>
-                {asset.condition === 'ALERT' && asset.alertDeadlineMs !== null && (
-                  <>
-                    <br />
-                    <span style={{ fontSize: 12, color: 'var(--acme-alert)' }}>
-                      Conter imediatamente
-                    </span>
-                  </>
+                {asset.role === 'ERP' ? (
+                  <ServerSprite
+                    state={spriteState(asset)}
+                    animated={asset.condition === 'ALERT' && !reducedMotion}
+                  />
+                ) : (
+                  <PcSprite
+                    state={spriteState(asset)}
+                    animated={asset.condition === 'ALERT' && !reducedMotion}
+                  />
                 )}
+                <span>
+                  <strong style={{ fontFamily: 'var(--acme-font-pixel)' }}>{asset.hostname}</strong>
+                  <br />
+                  <span style={{ fontSize: 12, color: 'var(--acme-furniture)' }}>
+                    {asset.ip} · {asset.fictionalUser}
+                  </span>
+                  <br />
+                  <span style={{ fontSize: 12 }}>{stateLabel(asset)}</span>
+                  {asset.condition === 'ALERT' && asset.alertDeadlineMs !== null && (
+                    <>
+                      <br />
+                      <span style={{ fontSize: 12, color: 'var(--acme-alert)' }}>
+                        Conter imediatamente
+                      </span>
+                    </>
+                  )}
+                </span>
               </button>
             ))}
           </div>

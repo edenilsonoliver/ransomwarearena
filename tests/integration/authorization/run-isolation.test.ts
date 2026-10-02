@@ -14,6 +14,7 @@ import {
   advanceTo,
   assetInAlert,
   createHarness,
+  ordinaryPc,
   startTwoTeamMatch,
   type Harness,
   type StartedMatch,
@@ -132,9 +133,7 @@ describe('T043 isolamento entre equipes e rodadas', () => {
 
   it('FILE_CREATED nunca indica se o nome era a solucao', () => {
     h.setGameTime(match.matchId, 5000);
-    const pc = h.snapshots
-      .buildSnapshot(match.teamA.runId)
-      .assets.find((a) => a.role === 'BUSINESS_PC' && !a.protected)!;
+    const pc = ordinaryPc(h, match.teamA.runId);
     h.dispatcher.dispatch(
       {
         commandId: randomUUID(),

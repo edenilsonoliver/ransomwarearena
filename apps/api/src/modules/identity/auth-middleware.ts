@@ -109,11 +109,27 @@ export class AuthGuard {
     return run;
   }
 
-  /** Lista as runs que o usuario esta autorizado a acessar como jogador. */
+  /**
+   * Lista as runs que o usuario esta autorizado a acessar como jogador.
+   *
+   * So runs de sessoes ainda em curso (nao CANCELLED/FINISHED) podem aparecer
+   * aqui: uma sessao cancelada ou encerrada nunca deve "prender" o jogador na
+   * tela de jogo de uma rodada morta quando uma nova sessao e criada com a
+   * mesma equipe (bug observado: `match_participants` acumula uma linha por
+   * sessao e nunca e limpa ao cancelar/encerrar). Ordenado da sessao mais
+   * recente para a mais antiga, para que o front sempre prefira a run ativa
+   * mais nova caso exista mais de uma por algum motivo.
+   */
   authorizedRunIds(user: SessionUser): string[] {
     return (
       this.handle.db
-        .prepare('SELECT run_id AS runId FROM match_participants WHERE user_id = ?')
+        .prepare(
+          `SELECT mp.run_id AS runId
+           FROM match_participants mp
+           JOIN matches m ON m.id = mp.match_id
+           WHERE mp.user_id = ? AND m.status NOT IN ('CANCELLED', 'FINISHED')
+           ORDER BY m.created_at DESC`,
+        )
         .all(user.userId) as { runId: string }[]
     ).map((r) => r.runId);
   }
@@ -152,3 +168,23 @@ export function assertNoForbiddenFields(value: unknown, path = '$'): void {
 }
 
 export const PLAYER_ALLOWLIST = RESPONSE_FIELD_ALLOWLIST.PLAYER;
+
+/**
+ * Projecao SEM o guard de `assertNoForbiddenFields` — uso excepcional e restrito
+ * a DDTOs que devem DELIBERADAMENTE conter um campo de `FORBIDDEN_PLAYER_FIELDS`
+ * (hoje, apenas `RESPONSE_FIELD_ALLOWLIST.ADMIN.scenarioTruth`, consultado por
+ * ADMIN/FACILITATOR na rota de gabarito). `FORBIDDEN_PLAYER_FIELDS` e um limite
+ * por DESTINATARIO (jogador), nao uma proibicao absoluta do sistema — por isso
+ * esta funcao existe separada de `project()`, que continua sendo a via normal e
+ * protegida para todo DTO de jogador.
+ */
+export function projectUnguarded<T extends Record<string, unknown>>(
+  source: T,
+  allowed: readonly string[],
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const key of allowed) {
+    if (key in source) out[key] = source[key];
+  }
+  return out;
+}

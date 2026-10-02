@@ -7,6 +7,7 @@
  */
 import { useState } from 'react';
 import type { PublicAsset, PublicFirewallRule } from '@acme/contracts';
+import { FirewallSprite } from '../../design/sprites/FirewallSprite.js';
 
 export interface FirewallConsoleProps {
   assets: PublicAsset[];
@@ -35,8 +36,11 @@ export function FirewallConsole({
   const hostnameById = new Map(assets.map((a) => [a.assetId, a.hostname]));
 
   return (
-    <section className="acme-panel" aria-label="Console do firewall">
-      <h3 style={{ fontSize: 14, marginTop: 0 }}>Console do firewall — Nova regra</h3>
+    <section className="acme-crt-frame acme-crt-frame--amber" aria-label="Console do firewall">
+      <h3 style={{ fontSize: 14, marginTop: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
+        <FirewallSprite size={28} />
+        Console do firewall — Nova regra
+      </h3>
 
       <label htmlFor="fw-target" style={{ fontSize: 12 }}>
         Alvo (host)
@@ -56,15 +60,15 @@ export function FirewallConsole({
       </select>
 
       <dl style={{ fontSize: 13 }}>
-        <dt style={{ color: 'var(--acme-furniture)' }}>Nome sugerido</dt>
+        <dt style={{ color: 'var(--acme-crt-amber)', opacity: 0.65 }}>Nome sugerido</dt>
         <dd style={{ margin: '0 0 6px' }} data-testid="firewall-rule-name">
           {asset ? suggestRuleName(asset.hostname) : '—'}
         </dd>
-        <dt style={{ color: 'var(--acme-furniture)' }}>Acao</dt>
+        <dt style={{ color: 'var(--acme-crt-amber)', opacity: 0.65 }}>Acao</dt>
         <dd style={{ margin: '0 0 6px' }}>Bloquear</dd>
-        <dt style={{ color: 'var(--acme-furniture)' }}>Direcao</dt>
+        <dt style={{ color: 'var(--acme-crt-amber)', opacity: 0.65 }}>Direcao</dt>
         <dd style={{ margin: '0 0 6px' }}>Entrada e saida</dd>
-        <dt style={{ color: 'var(--acme-furniture)' }}>Escopo</dt>
+        <dt style={{ color: 'var(--acme-crt-amber)', opacity: 0.65 }}>Escopo</dt>
         <dd style={{ margin: 0 }}>Todo o trafego do host</dd>
       </dl>
 
@@ -90,7 +94,7 @@ export function FirewallConsole({
 
       <h3 style={{ fontSize: 14 }}>Regras ativas</h3>
       {rules.length === 0 ? (
-        <p style={{ fontSize: 13, color: 'var(--acme-furniture)' }}>Nenhuma regra ativa.</p>
+        <p style={{ fontSize: 13, color: 'var(--acme-crt-amber)', opacity: 0.65 }}>Nenhuma regra ativa.</p>
       ) : (
         <table style={{ width: '100%', fontSize: 13, borderCollapse: 'collapse' }}>
           <caption className="acme-visually-hidden">Regras de bloqueio ativas</caption>

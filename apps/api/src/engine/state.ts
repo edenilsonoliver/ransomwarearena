@@ -23,15 +23,34 @@ export interface RoundCadence {
   /** Atraso do alerta final do ERP apos a criptografia do 9o PC vulneravel. */
   erpAlertDelayMs: number;
   erpWindowMs: number;
+  /**
+   * Duracao sorteada de uma contencao (firewall/NIC): passado esse tempo o agente
+   * malicioso desfaz o bloqueio e o host volta a ser alvo. O sorteio fica entre
+   * min e max; `containmentTtlMaxMs <= 0` desliga a expiracao.
+   */
+  containmentTtlMinMs: number;
+  containmentTtlMaxMs: number;
+  /** Intervalo entre a remocao da contencao e o novo ataque ao mesmo host. */
+  reattackDelayMs: number;
+  /**
+   * Tamanho maximo de uma "onda" do plano inicial: ate N ativos comecam a ser
+   * criptografados quase juntos (milissegundos de diferenca). O tamanho de cada
+   * onda e sorteado entre 1 e N, pela seed da equipe. 1 = um ativo por vez.
+   */
+  maxAttackWaveSize: number;
 }
 
 export const DEFAULT_CADENCE: RoundCadence = Object.freeze({
   roundDurationMs: 1_200_000,
   firstAlertMs: 45_000,
   alertIntervalMs: 75_000,
-  containmentWindowMs: 15_000,
+  containmentWindowMs: 10_000,
   erpAlertDelayMs: 15_000,
-  erpWindowMs: 15_000,
+  erpWindowMs: 10_000,
+  containmentTtlMinMs: 60_000,
+  containmentTtlMaxMs: 150_000,
+  reattackDelayMs: 20_000,
+  maxAttackWaveSize: 3,
 });
 
 /** Estado de um ativo dentro do motor. */
@@ -58,6 +77,7 @@ export type ScheduledEventKind =
   | 'ALERT_START'
   | 'ENCRYPT_DEADLINE'
   | 'ERP_FINAL_ALERT'
+  | 'CONTAINMENT_EXPIRE'
   | 'ROUND_TIMEOUT';
 
 /** Evento futuro autoritativo. NUNCA serializado ao cliente (FR-070). */
@@ -83,8 +103,16 @@ export interface EngineRunState {
    * em nenhum evento de dominio ou DTO publico.
    */
   protectionMarker: string;
+  /**
+   * Seed privada da rodada. O motor nao tem RNG proprio: o sorteio da duracao
+   * das contencoes deriva dela (e do ativo), o que o mantem deterministico e
+   * reproduzivel em QA. Segredo de cenario: nunca sai em evento ou DTO.
+   */
+  scenarioSeed: string;
   /** Ao menos uma criacao valida do marcador feita pela propria equipe (FR-030). */
   teamCreatedMarker: boolean;
+  /** A equipe ja acertou o diagnostico do SIEM — condicao para a vitoria. */
+  diagnosisSolved: boolean;
   /** Ativo sorteado como paciente zero — nunca criptografado, nunca publicado. */
   patientZeroAssetId: string;
   endedAtGameMs: number | null;

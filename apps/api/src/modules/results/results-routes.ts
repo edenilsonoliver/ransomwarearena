@@ -19,6 +19,7 @@ import type { FastifyInstance } from 'fastify';
 import type { DatabaseHandle } from '../../db/connection.js';
 import { AuthGuard, notFound } from '../identity/auth-middleware.js';
 import type { SessionService, SessionUser } from '../identity/session-service.js';
+import { assertMatchFacilitator } from '../matches/match-access.js';
 import { HistoryService } from './history-service.js';
 import { ResultsService } from './results-service.js';
 
@@ -39,11 +40,20 @@ export function registerResultsRoutes(app: FastifyInstance, deps: ResultsRoutesD
    * literal `history` nao seja capturado como `:id`.
    */
   app.get('/api/matches/history', async (request) => {
-    guard.requireRole(request, 'FACILITATOR');
+    const user = guard.requireRole(request, 'FACILITATOR');
     const q = request.query as { teamId?: string; matchId?: string };
-    if (q.teamId) return { rows: history.forTeam(q.teamId) };
-    if (q.matchId) return { rows: history.forMatch(q.matchId) };
-    return { rows: history.all() };
+    // Facilitador so enxerga o historico das sessoes sob a sua responsabilidade.
+    if (q.matchId) assertMatchFacilitator(deps.handle, user, q.matchId);
+    const rows = q.teamId ? history.forTeam(q.teamId) : q.matchId ? history.forMatch(q.matchId) : history.all();
+    if (user.role === 'ADMIN') return { rows };
+    const mine = new Set(
+      (
+        deps.handle.db
+          .prepare('SELECT match_id AS matchId FROM match_facilitators WHERE user_id = ?')
+          .all(user.userId) as { matchId: string }[]
+      ).map((r) => r.matchId),
+    );
+    return { rows: rows.filter((r) => mine.has(r.matchId)) };
   });
 
   app.get('/api/matches/:id/results', async (request) => {

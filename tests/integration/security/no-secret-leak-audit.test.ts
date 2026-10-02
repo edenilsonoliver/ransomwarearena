@@ -377,11 +377,19 @@ describe('T112 auditoria final: nenhuma rota publica vaza gabarito', () => {
     // Aqui so verificamos as chaves que sao EXCLUSIVAMENTE privadas do motor
     // e nunca deveriam ser conhecidas pelo cliente de forma alguma, nem como
     // nome de campo de payload de comando.
+    //
+    // Excecao adicional (US3, rota administrativa de gabarito): o bundle
+    // tambem contem a substring "truth" porque a tela admin consome a rota
+    // `GET /admin/runs/:runId/scenario-truth` (ver facilitator-monitor-routes.ts)
+    // e tem `data-testid="scenario-truth-..."` — tudo isso e nome de ROTA/UI
+    // administrativa, nunca o VALOR do gabarito. Por isso o fragmento solto
+    // `'truth'` saiu desta lista (falso positivo garantido); o que continua
+    // proibido e `truth_json`, nome exato da coluna/campo interno que nunca
+    // deveria ser serializado para o cliente, em nenhum DTO.
     const SERVER_ONLY_KEYS = [
       'seed',
       'targetOrder',
       'target_order_json',
-      'truth',
       'truth_json',
       'isWinningFile',
       'protectionMarkerName',

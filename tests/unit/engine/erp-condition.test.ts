@@ -43,7 +43,7 @@ describe('T037 alerta final do ERP', () => {
     expect(state.scheduled.some((e) => e.kind === 'ERP_FINAL_ALERT')).toBe(true);
   });
 
-  it('o ERP entra em ALERT com prazo de 15s apos o atraso configurado', () => {
+  it('o ERP entra em ALERT com prazo de 10s apos o atraso configurado', () => {
     const state = runUntilAllPcsEncrypted();
     const trigger = encryptionTimeOf(9) + erpAlertDelayMs;
     const out = advanceTime(state, trigger);
@@ -70,7 +70,8 @@ describe('T037 alerta final do ERP', () => {
 
   it('a pontuacao acumulada e preservada na derrota e nada mais a altera', () => {
     // Contem o primeiro alerta por firewall (+10), perde os 8 PCs restantes.
-    const base = buildState();
+    // Sem expiracao: o PC contido precisa seguir isolado para este cenario.
+    const base = buildState({ cadence: { containmentTtlMaxMs: 0 } });
     const atFirstAlert = advanceTime(base, firstAlertMs);
     const target = atFirstAlert.state.assets.find((a) => a.condition === 'ALERT')!;
     const contained = applyCommand(

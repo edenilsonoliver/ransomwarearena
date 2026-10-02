@@ -21,10 +21,13 @@ const DURATION = DEFAULT_CADENCE.roundDurationMs; // 1_200_000
  * marcador. Aqui: o ERP e protegido (nao cai) e o primeiro PC em alerta e
  * contido por firewall (sobrevive isolado, sem marcador) — a rodada entao corre
  * sem resultado terminal ate os 1.200.000ms.
+ *
+ * A expiracao das contencoes fica desligada aqui: este arquivo testa o timeout,
+ * nao a volta do host a condicao de alvo (ver containment-expiry.test.ts).
  */
 function stateSurvivingToTimeout() {
   const withErpSafe = applyCommand(
-    buildState(),
+    buildState({ cadence: { containmentTtlMaxMs: 0 } }),
     { type: 'CREATE_FILE', assetId: assetIdFor('ERP-01'), name: 'rafua' },
     1000,
     CTX,

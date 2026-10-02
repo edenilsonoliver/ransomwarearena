@@ -10,9 +10,12 @@
  * O broadcast por WebSocket acontece APOS o commit, no event-publisher.
  */
 import { randomUUID } from 'node:crypto';
-import type { AnyPendingDomainEvent } from '@acme/contracts';
+import type { AnyPendingDomainEvent, AttackVector } from '@acme/contracts';
 import type { DatabaseHandle } from '../../db/connection.js';
 import type { EngineOutcome } from '../../engine/engine.js';
+import { TerminalResolver } from './terminal-resolver.js';
+import { buildPeerEncryptionLog } from '../../scenarios/siem-log-generator.js';
+import { persistSiemLogs } from '../../scenarios/siem-persistence.js';
 import {
   DEFAULT_CADENCE,
   type EngineAsset,
@@ -87,9 +90,9 @@ export class RunRepository {
 
     const scenario = this.handle.db
       .prepare(
-        'SELECT patient_zero_asset_id, truth_json FROM run_scenarios WHERE run_id = ?',
+        'SELECT patient_zero_asset_id, seed, truth_json FROM run_scenarios WHERE run_id = ?',
       )
-      .get(runId) as { patient_zero_asset_id: string; truth_json: string } | undefined;
+      .get(runId) as { patient_zero_asset_id: string; seed: string; truth_json: string } | undefined;
     if (!scenario) throw new Error(`Cenario da run ${runId} nao encontrado.`);
     const truth = JSON.parse(scenario.truth_json) as { protectionMarker: string };
 
@@ -184,12 +187,49 @@ export class RunRepository {
         status: s.status,
       })),
       protectionMarker: truth.protectionMarker,
+      scenarioSeed: scenario.seed,
       teamCreatedMarker: teamCreated !== undefined,
+      diagnosisSolved:
+        this.handle.db
+          .prepare(
+            'SELECT 1 AS ok FROM investigation_attempts WHERE run_id = ? AND is_correct = 1 LIMIT 1',
+          )
+          .get(runId) !== undefined,
       patientZeroAssetId: scenario.patient_zero_asset_id,
       endedAtGameMs: run.ended_at_game_ms,
       endReason: run.end_reason,
       appliedScoreKeys,
     };
+  }
+
+  /**
+   * True se a passagem do motor mudou algo que precisa ir ao banco. Alem de
+   * eventos e novos agendamentos, conta as mudancas silenciosas (revisao do ativo
+   * por um ataque suprimido, status de evento agendado resolvido sem efeito
+   * publico): ignora-las deixaria o motor e o banco com valores diferentes.
+   */
+  hasChanges(before: EngineRunState, outcome: EngineOutcome): boolean {
+    if (outcome.events.length > 0 || outcome.newScheduled.length > 0 || outcome.scores.length > 0) {
+      return true;
+    }
+    const after = outcome.state;
+    if (after.status !== before.status || after.score !== before.score) return true;
+
+    const old = new Map(before.assets.map((a) => [a.assetId, a]));
+    for (const a of after.assets) {
+      const o = old.get(a.assetId);
+      if (
+        !o ||
+        o.revision !== a.revision ||
+        o.condition !== a.condition ||
+        o.connectivity !== a.connectivity ||
+        o.alertDeadlineMs !== a.alertDeadlineMs
+      ) {
+        return true;
+      }
+    }
+    const statuses = new Map(before.scheduled.map((e) => [e.id, e.status]));
+    return after.scheduled.some((e) => statuses.get(e.id) !== e.status);
   }
 
   /**
@@ -217,6 +257,15 @@ export class RunRepository {
         asset.revision,
         asset.assetId,
       );
+    }
+
+    // 1b. Contencao desfeita pelo agente: a regra de firewall simulada some junto
+    // (UNIQUE(asset_id) impediria registrar uma nova contencao do mesmo host).
+    const dropFirewallRule = db.prepare('DELETE FROM firewall_rules WHERE asset_id = ?');
+    for (const event of outcome.events) {
+      if (event.type === 'ASSET_PROTECTION_REMOVED' && event.payload.method === 'FIREWALL') {
+        dropFirewallRule.run(event.payload.assetId);
+      }
     }
 
     // 2. Arquivo criado pelo jogador (idempotente pela UNIQUE do schema).
@@ -273,8 +322,58 @@ export class RunRepository {
         WHERE id = ?`,
     ).run(state.status, projected, state.endedAtGameMs, state.endReason, state.runId);
 
+    // Quando a ultima rodada termina, a SESSAO termina junto (FR-015): o relogio
+    // para e o scheduler deixa de varre-la.
+    if (state.status !== 'ACTIVE') {
+      const run = this.runRow(state.runId);
+      if (run) new TerminalResolver(this.handle).finishMatchIfAllRunsEnded(run.match_id);
+    }
+
+    // 5b. Host criptografado => o SIEM ganha o registro dessa criptografia, com o
+    // horario real (elo 6 da cadeia causal; nunca pre-gerado).
+    this.recordEncryptionLogs(state, outcome.events);
+
     // 6. Eventos de dominio numerados na mesma transacao.
     return this.appendDomainEvents(state.runId, outcome.events);
+  }
+
+  private recordEncryptionLogs(
+    state: EngineRunState,
+    events: readonly AnyPendingDomainEvent[],
+  ): void {
+    const encrypted = events.filter((e) => e.type === 'ASSET_ENCRYPTED');
+    if (encrypted.length === 0) return;
+
+    const scenario = this.handle.db
+      .prepare('SELECT seed, vector, truth_json FROM run_scenarios WHERE run_id = ?')
+      .get(state.runId) as { seed: string; vector: string; truth_json: string } | undefined;
+    if (!scenario) return;
+    const marker = (JSON.parse(scenario.truth_json) as { protectionMarker: string }).protectionMarker;
+
+    const logs = [];
+    for (const event of encrypted) {
+      if (event.type !== 'ASSET_ENCRYPTED') continue;
+      const asset = state.assets.find((a) => a.assetId === event.payload.assetId);
+      if (!asset) continue;
+      logs.push(
+        buildPeerEncryptionLog({
+          runId: state.runId,
+          seed: scenario.seed,
+          vector: scenario.vector as AttackVector,
+          protectionMarker: marker,
+          asset: {
+            assetId: asset.assetId,
+            inventoryCode: asset.inventoryCode,
+            role: asset.role,
+            hostname: asset.hostname,
+            ip: asset.ip,
+            fictionalUser: asset.fictionalUser,
+          },
+          gameTimeMs: event.gameTimeMs,
+        }),
+      );
+    }
+    persistSiemLogs(this.handle, logs);
   }
 
   /** Insere score_events respeitando a UNIQUE(dedup_key) — idempotente. */

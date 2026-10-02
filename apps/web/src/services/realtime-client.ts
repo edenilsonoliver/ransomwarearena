@@ -11,7 +11,7 @@
  * - a contagem regressiva e animada localmente entre `CLOCK_SYNC`.
  */
 import type { AnyDomainEvent, RunSnapshot } from '@acme/contracts';
-import { apiClient } from './api-client.js';
+import { ApiError, apiClient } from './api-client.js';
 
 export type ConnectionState = 'connecting' | 'connected' | 'reconnecting' | 'closed';
 
@@ -19,6 +19,11 @@ export interface RealtimeHandlers {
   onSnapshot(snapshot: RunSnapshot): void;
   onEvent(event: AnyDomainEvent): void;
   onConnectionState(state: ConnectionState): void;
+  /**
+   * A sessao deixou de valer (login em outro lugar, conta desativada, logout):
+   * reconectar nao adianta. O cliente para de tentar e avisa a interface.
+   */
+  onSessionEnded?(): void;
 }
 
 const RECONNECT_BASE_MS = 500;
@@ -47,7 +52,11 @@ export class RealtimeClient {
       const snapshot = await apiClient.snapshot(this.runId);
       this.lastSequence = snapshot.sequence;
       this.handlers.onSnapshot(snapshot);
-    } catch {
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        this.endSession();
+        return;
+      }
       this.scheduleReconnect();
       return;
     }
@@ -98,8 +107,13 @@ export class RealtimeClient {
       this.handlers.onEvent(event);
     };
 
-    socket.onclose = () => {
+    socket.onclose = (event) => {
       this.socket = null;
+      // 4401: o servidor derrubou a conexao porque a sessao nao vale mais.
+      if (event.code === 4401 && !this.closedByUser) {
+        this.endSession();
+        return;
+      }
       if (!this.closedByUser) this.scheduleReconnect();
       else this.handlers.onConnectionState('closed');
     };
@@ -118,6 +132,18 @@ export class RealtimeClient {
     this.socket?.send(
       JSON.stringify({ action: 'subscribe', runId: this.runId, afterSequence: this.lastSequence }),
     );
+  }
+
+  private endSession(): void {
+    this.closedByUser = true;
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+    this.socket?.close();
+    this.socket = null;
+    this.handlers.onConnectionState('closed');
+    this.handlers.onSessionEnded?.();
   }
 
   private scheduleReconnect(): void {

@@ -92,6 +92,15 @@ export async function buildApp(handle: DatabaseHandle): Promise<BuiltApp> {
     if ((error as { validation?: unknown }).validation) {
       return reply.code(400).send({ code: 'INVALID_INPUT', message: 'Entrada invalida.' });
     }
+    // Erros do proprio Fastify com status 4xx (JSON malformado, corpo vazio, tipo de
+    // conteudo, corpo grande demais) sao erro do CLIENTE, nunca 500.
+    const status = (error as { statusCode?: number }).statusCode;
+    if (typeof status === 'number' && status >= 400 && status < 500) {
+      return reply.code(status).send({
+        code: status === 413 ? 'PAYLOAD_TOO_LARGE' : 'INVALID_INPUT',
+        message: 'Entrada invalida.',
+      });
+    }
     const message = error instanceof Error ? error.message : String(error);
     app.log.error({ err: message }, 'erro nao tratado');
     return reply.code(500).send({ code: 'INTERNAL_ERROR', message: 'Erro interno.' });

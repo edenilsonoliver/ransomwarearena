@@ -4,7 +4,7 @@
  * `active_elapsed_ms` acumula apenas o tempo em que a sessao esteve RUNNING.
  * `clock_anchor_utc` e a ancora do trecho corrente; ao pausar, o trecho e
  * incorporado a `active_elapsed_ms` e a ancora e limpa. Assim uma pausa (ou uma
- * indisponibilidade do servico) nao consome o prazo de 15s de nenhum alerta.
+ * indisponibilidade do servico) nao consome o prazo de 10s de nenhum alerta.
  *
  * O tempo real entra por parametro (`nowUtc`) para manter tudo testavel.
  */

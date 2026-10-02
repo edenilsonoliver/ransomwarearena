@@ -13,10 +13,16 @@
  *   5. NO_DOCUMENT_CHANGE  ausencia de alteracao de documentos naquele host;
  *   6. PEER_ENCRYPTION     nos demais hosts, ausencia do marcador + criptografia.
  *
- * DECISAO DE DESIGN (FR-043): todo elo essencial recebe
- * `availableAtGameMs = 0` — as pistas existem desde o inicio da rodada e nunca
- * dependem de contencao. Apenas o ruido de fundo e distribuido ao longo do
- * tempo, para dar a sensacao de um SIEM vivo.
+ * DECISAO DE DESIGN (FR-043): os elos 1 a 5 recebem `availableAtGameMs = 0` — as
+ * pistas existem desde o inicio da rodada e nunca dependem de contencao. Apenas
+ * o ruido de fundo e distribuido ao longo do tempo, para dar a sensacao de um
+ * SIEM vivo.
+ *
+ * O elo 6 NAO e gerado na largada: ele nasce quando um host e de fato
+ * criptografado (`buildPeerEncryptionLog`), com o horario real da criptografia.
+ * Pre-gerar esses registros com o horario de cada ataque futuro entregaria a
+ * ordem e o momento exatos dos ataques antes de acontecerem — e mostraria
+ * "criptografia" em hosts que a equipe salvou.
  *
  * GUARDRAIL (FR-047): `chainLink` e metadado INTERNO usado para validar a
  * geracao nos testes. A coluna nao existe em `simulated_logs` e o DTO da rota
@@ -42,6 +48,9 @@ export const CHAIN_LINKS = [
   'PEER_ENCRYPTION',
 ] as const;
 export type ChainLink = (typeof CHAIN_LINKS)[number];
+
+/** Elos presentes na geracao inicial (o 6o nasce com a criptografia real). */
+export const INITIAL_CHAIN_LINKS = CHAIN_LINKS.slice(0, 5) as readonly ChainLink[];
 
 export interface GeneratorAssetRef {
   assetId: string;
@@ -382,37 +391,6 @@ export function generateSiemLogs(input: GenerateSiemLogsInput): GeneratedLog[] {
   });
 
   // ---------------------------------------------------------------------------
-  // Elo 6 — nos demais hosts, criptografia simulada (ausencia do marcador).
-  // Escalonada conforme a agenda de alertas, mas DISPONIVEL desde o inicio:
-  // o timestamp exibido acompanha a cadencia; a entrega nao depende dela.
-  // ---------------------------------------------------------------------------
-  const orderedPeers = input.targetOrder
-    .map((id) => assetById.get(id))
-    .filter((a): a is GeneratorAssetRef => a !== undefined);
-
-  orderedPeers.forEach((peer, position) => {
-    const dueMs = input.cadence.firstAlertMs + position * input.cadence.alertIntervalMs;
-    push({
-      asset: peer,
-      offsetMs: dueMs,
-      availableAtGameMs: 0,
-      source: 'ENDPOINT',
-      eventType: 'MASS_FILE_RENAME',
-      summary:
-        'Renomeacao massiva de documentos em {host} apos execucao de {artifact}; marcador ausente',
-      structured: {
-        correlationId,
-        artifactHash,
-        processName: template.artifactName,
-        renamedDocuments: String(120 + Math.floor(rand() * 400)),
-        queriedPath: markerPath,
-        result: 'NOT_FOUND',
-      },
-      chainLink: 'PEER_ENCRYPTION',
-    });
-  });
-
-  // ---------------------------------------------------------------------------
   // Ruido benigno OBRIGATORIO nos tres canais de vetor (FR-046).
   // Distribuido por vários hosts, inclusive o de origem: a mera presenca de um
   // canal nunca conclui o vetor.
@@ -474,4 +452,64 @@ export function generateSiemLogs(input: GenerateSiemLogsInput): GeneratedLog[] {
   );
 
   return out;
+}
+
+export interface PeerEncryptionInput {
+  runId: string;
+  seed: string;
+  vector: AttackVector;
+  /** Nome normalizado do marcador (ex.: `rafua`). */
+  protectionMarker: string;
+  asset: GeneratorAssetRef;
+  /** Instante de jogo em que o host foi criptografado. */
+  gameTimeMs: number;
+}
+
+/**
+ * Elo 6 da cadeia: registro de renomeacao massiva no host que ACABOU de ser
+ * criptografado. O horario e o da criptografia real e o registro so fica
+ * disponivel a partir dele — nunca antecipa um ataque. Deterministico pela seed.
+ */
+export function buildPeerEncryptionLog(input: PeerEncryptionInput): GeneratedLog {
+  const template = VECTOR_TEMPLATES[input.vector];
+  const markerPath = `C:\\${input.protectionMarker.toUpperCase()}`;
+  const subs: Substitutions = {
+    user: input.asset.fictionalUser,
+    host: input.asset.hostname,
+    ip: input.asset.ip,
+    artifact: template.artifactName,
+    marker: markerPath,
+  };
+
+  const renamed = 120 + Math.floor(seededRandom(`${input.seed}:rename:${input.asset.inventoryCode}`)() * 400);
+  const summary = fill(
+    'Renomeacao massiva de documentos em {host} apos execucao de {artifact}; marcador ausente',
+    subs,
+  );
+  const structured: Record<string, string> = {
+    hostname: input.asset.hostname,
+    correlationId: hashOf(input.seed, 'correlation').slice(0, 16),
+    artifactHash: hashOf(input.seed, 'artifact'),
+    processName: template.artifactName,
+    renamedDocuments: String(renamed),
+    queriedPath: markerPath,
+    result: 'NOT_FOUND',
+  };
+
+  return {
+    logId: createHash('sha256')
+      .update(`${input.seed}:peer-encryption:${input.asset.inventoryCode}`)
+      .digest('hex')
+      .slice(0, 32),
+    runId: input.runId,
+    assetId: input.asset.assetId,
+    timestampUtc: new Date(EPOCH_UTC + input.gameTimeMs).toISOString(),
+    availableAtGameMs: input.gameTimeMs,
+    source: 'ENDPOINT',
+    eventType: 'MASS_FILE_RENAME',
+    summary,
+    structured,
+    searchText: buildSearchText(summary, structured),
+    chainLink: 'PEER_ENCRYPTION',
+  };
 }

@@ -47,7 +47,7 @@ export function GameHud({
 
   return (
     <header
-      className="acme-panel"
+      className="acme-crt-frame acme-crt-frame--green"
       aria-label="Painel da rodada"
       style={{
         display: 'flex',
@@ -70,7 +70,8 @@ export function GameHud({
         <br />
         <strong
           data-testid="hud-clock"
-          style={{ fontFamily: 'var(--acme-font-pixel)', fontSize: 18 }}
+          className="acme-text-glow-green"
+          style={{ fontFamily: 'var(--acme-font-pixel)', fontSize: 22 }}
         >
           {formatClock(remaining)}
         </strong>
@@ -80,7 +81,11 @@ export function GameHud({
       <div>
         <span style={{ fontSize: 12, color: 'var(--acme-furniture)' }}>Pontos</span>
         <br />
-        <strong data-testid="hud-score" style={{ fontSize: 18 }}>
+        <strong
+          data-testid="hud-score"
+          className="acme-text-glow-green"
+          style={{ fontFamily: 'var(--acme-font-pixel)', fontSize: 18 }}
+        >
           {snapshot.score}
         </strong>
       </div>

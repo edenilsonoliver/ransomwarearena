@@ -22,8 +22,10 @@ import {
   containAsset,
   encryptAsset,
   hasProtectionMarker,
+  releaseContainment,
   startAlert,
 } from './asset-transitions.js';
+import { seededRandom } from './attack-schedule.js';
 import { isProtectionMarker, validateFileName, MAX_FILES_PER_ASSET } from './file-name.js';
 import {
   cloneState,
@@ -37,9 +39,12 @@ import {
   type ScoreEffect,
 } from './state.js';
 import {
+  allSurvivorsProtected,
   allVulnerablePcsEncrypted,
   evaluateTerminal,
+  isErpEncrypted,
   lostAssetsCount,
+  savedAssetsCount,
   type TerminalStatus,
 } from './terminal-conditions.js';
 import { dueEvents } from './time-authority.js';
@@ -114,24 +119,31 @@ function schedule(
 }
 
 /**
+ * Sorteia por quanto tempo uma contencao (firewall/NIC) vale antes de o agente
+ * malicioso desfaze-la. Deterministico: deriva da seed privada da rodada, do
+ * codigo de inventario do ativo (estavel entre partidas, ao contrario do id) e
+ * de quantas contencoes dele ja foram agendadas, entao cada ciclo do mesmo host
+ * sorteia um valor novo e a mesma seed sempre repete a partida.
+ * `null` quando a expiracao esta desligada na cadencia.
+ */
+function rollContainmentTtl(state: EngineRunState, assetId: string): number | null {
+  const { containmentTtlMinMs, containmentTtlMaxMs } = state.cadence;
+  if (containmentTtlMaxMs <= 0) return null;
+
+  const min = Math.min(Math.max(containmentTtlMinMs, 0), containmentTtlMaxMs);
+  const cycle = state.scheduled.filter(
+    (e) => e.kind === 'CONTAINMENT_EXPIRE' && e.assetId === assetId,
+  ).length;
+  const code = findAsset(state, assetId)?.inventoryCode ?? assetId;
+  const roll = seededRandom(`${state.scenarioSeed}:containment-ttl:${code}:${cycle}`);
+  return min + Math.floor(roll() * (containmentTtlMaxMs - min + 1));
+}
+
+/**
  * Encerra a rodada, congelando pontuacao e suprimindo eventos futuros (FR-033).
  */
 function endRun(acc: Accumulator, status: TerminalStatus, gameTimeMs: number): void {
   if (acc.state.status !== 'ACTIVE') return;
-
-  // A vitoria por protecao concede 500 pontos uma unica vez (FR-030).
-  if (status === 'WON_PROTECTION') {
-    applyScore(
-      acc,
-      {
-        kind: 'PROTECTION_WIN',
-        points: SCORE_POINTS.PROTECTION_WIN,
-        assetId: null,
-        dedupKey: protectionWinDedupKey(acc.state.runId),
-      },
-      gameTimeMs,
-    );
-  }
 
   acc.state.status = status;
   acc.state.endedAtGameMs = gameTimeMs;
@@ -152,8 +164,35 @@ function endRun(acc: Accumulator, status: TerminalStatus, gameTimeMs: number): v
   });
 }
 
+/**
+ * Marco de protecao: na primeira vez em que todos os sobreviventes tem o
+ * marcador, concede os 500 pontos de protecao (FR-030) e avisa a equipe. A
+ * chave de deduplicacao da pontuacao garante que o marco ocorra uma unica vez.
+ */
+function maybeProtectionMilestone(acc: Accumulator, gameTimeMs: number): void {
+  if (acc.state.status !== 'ACTIVE') return;
+  if (isErpEncrypted(acc.state) || !allSurvivorsProtected(acc.state)) return;
+  const awarded = applyScore(
+    acc,
+    {
+      kind: 'PROTECTION_WIN',
+      points: SCORE_POINTS.PROTECTION_WIN,
+      assetId: null,
+      dedupKey: protectionWinDedupKey(acc.state.runId),
+    },
+    gameTimeMs,
+  );
+  if (awarded === 0) return;
+  emit(acc, {
+    type: 'ASSETS_PROTECTED',
+    gameTimeMs,
+    payload: { savedAssetsCount: savedAssetsCount(acc.state) },
+  });
+}
+
 /** Reavalia as condicoes terminais e encerra a rodada se alguma foi atingida. */
 function reevaluateTerminal(acc: Accumulator, gameTimeMs: number): void {
+  maybeProtectionMilestone(acc, gameTimeMs);
   const terminal = evaluateTerminal(acc.state, gameTimeMs);
   if (terminal) endRun(acc, terminal, gameTimeMs);
 }
@@ -228,6 +267,32 @@ function processScheduledEvent(acc: Accumulator, event: EngineScheduledEvent): v
       return;
     }
 
+    case 'CONTAINMENT_EXPIRE': {
+      const asset = event.assetId ? findAsset(acc.state, event.assetId) : undefined;
+      const released = asset ? releaseContainment(asset, acc.state.protectionMarker) : null;
+      // Ativo com o marcador (ou ja fora do estado contido): nada a desfazer.
+      if (!asset || !released?.released) {
+        markProcessed(acc, event.id, 'SUPPRESSED');
+        return;
+      }
+      markProcessed(acc, event.id, 'PROCESSED');
+      replaceAsset(acc, asset.assetId, released.asset);
+      emit(acc, {
+        type: 'ASSET_PROTECTION_REMOVED',
+        gameTimeMs: event.dueGameMs,
+        payload: { assetId: asset.assetId, method: released.method },
+      });
+      // O host volta a ser alvo: o agente tenta de novo apos um breve intervalo.
+      // O ERP usa a janela e o tipo proprios do alerta final.
+      schedule(
+        acc,
+        asset.role === 'ERP' ? 'ERP_FINAL_ALERT' : 'ALERT_START',
+        event.dueGameMs + acc.state.cadence.reattackDelayMs,
+        asset.assetId,
+      );
+      return;
+    }
+
     case 'ENCRYPT_DEADLINE': {
       const assetId = event.assetId;
       if (!assetId) {
@@ -236,8 +301,10 @@ function processScheduledEvent(acc: Accumulator, event: EngineScheduledEvent): v
       }
       const asset = findAsset(acc.state, assetId);
       // Se o ativo saiu de ALERT (contido ou protegido a tempo), o deadline e
-      // suprimido sem efeito.
-      if (!asset || asset.condition !== 'ALERT') {
+      // suprimido sem efeito. Tambem e suprimido se o ativo ja esta em OUTRO
+      // alerta (reatacado apos uma contencao expirar): este prazo e do alerta
+      // anterior e nao pode criptografar a janela nova.
+      if (!asset || asset.condition !== 'ALERT' || asset.alertDeadlineMs !== event.dueGameMs) {
         markProcessed(acc, event.id, 'SUPPRESSED');
         return;
       }
@@ -359,6 +426,8 @@ export function applyCommand(
       if (!outcome.contained) return rejection(acc, outcome.reason, asset.revision);
 
       replaceAsset(acc, asset.assetId, outcome.asset);
+      const ttl = rollContainmentTtl(acc.state, asset.assetId);
+      if (ttl !== null) schedule(acc, 'CONTAINMENT_EXPIRE', gameTimeMs + ttl, asset.assetId);
       const points = applyScore(acc, outcome.score, gameTimeMs);
       emit(acc, {
         type: 'ASSET_ISOLATED',

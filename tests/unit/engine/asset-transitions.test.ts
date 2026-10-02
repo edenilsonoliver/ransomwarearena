@@ -8,7 +8,7 @@ import { DEFAULT_CADENCE } from '../../../apps/api/src/engine/state.js';
 import { CTX, assetById, assetIdFor, buildState } from './fixtures.js';
 
 const FIRST_ALERT = DEFAULT_CADENCE.firstAlertMs; // 45_000
-const WINDOW = DEFAULT_CADENCE.containmentWindowMs; // 15_000
+const WINDOW = DEFAULT_CADENCE.containmentWindowMs; // 10_000
 
 /** Avanca ate o primeiro alerta e devolve o estado com um ativo em ALERT. */
 function stateWithFirstAlert() {
@@ -18,7 +18,7 @@ function stateWithFirstAlert() {
 }
 
 describe('T036 transicoes de ativo (relogio falso)', () => {
-  it('NORMAL -> ALERT no primeiro alerta, com prazo de 15s', () => {
+  it('NORMAL -> ALERT no primeiro alerta, com prazo de 10s', () => {
     const { state, events } = stateWithFirstAlert();
     const alertEvents = events.filter((e) => e.type === 'ASSET_ALERT_STARTED');
     expect(alertEvents).toHaveLength(1);

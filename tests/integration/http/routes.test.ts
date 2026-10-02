@@ -267,6 +267,172 @@ describe('rotas HTTP de sessao e rodada', () => {
     expect(resumed.json()).toMatchObject({ status: 'RUNNING' });
   });
 
+  it('cancelar uma sessao e criar outra nova nao prende o jogador na run cancelada', async () => {
+    // Bug reportado: facilitador cria sessao, cancela, cria OUTRA sessao com as
+    // MESMAS equipes — o jogador nao pode continuar vendo a sessao cancelada.
+    await createUser('admin', 'ADMIN');
+    const admin = await login('admin');
+
+    const teamIds: string[] = [];
+    for (const [teamName, playerLogin] of [
+      ['Equipe Alfa', 'jogx'],
+      ['Equipe Beta', 'jogy'],
+    ] as const) {
+      const userId = await createUser(playerLogin, 'PLAYER');
+      const res = await app.inject({
+        method: 'POST',
+        url: '/api/admin/teams',
+        headers: authed(admin),
+        payload: { name: teamName, memberIds: [userId] },
+      });
+      expect(res.statusCode, res.body).toBe(201);
+      teamIds.push((res.json() as { teamId: string }).teamId);
+    }
+
+    // Sessao 1: cria, inicia, cancela.
+    const match1 = await app.inject({
+      method: 'POST',
+      url: '/api/matches',
+      headers: authed(admin),
+      payload: { title: 'Sessao 1', teamIds },
+    });
+    expect(match1.statusCode, match1.body).toBe(201);
+    const matchId1 = (match1.json() as { matchId: string }).matchId;
+    const started1 = await app.inject({
+      method: 'POST',
+      url: `/api/matches/${matchId1}/start`,
+      headers: authed(admin),
+      payload: {},
+    });
+    expect(started1.statusCode, started1.body).toBe(200);
+    const cancelRes = await app.inject({
+      method: 'POST',
+      url: `/api/matches/${matchId1}/cancel`,
+      headers: authed(admin),
+      payload: { reason: 'Reiniciando o exercicio' },
+    });
+    expect(cancelRes.statusCode, cancelRes.body).toBe(200);
+
+    // Sessao 2: cria com as MESMAS equipes, inicia.
+    const match2 = await app.inject({
+      method: 'POST',
+      url: '/api/matches',
+      headers: authed(admin),
+      payload: { title: 'Sessao 2', teamIds },
+    });
+    const matchId2 = (match2.json() as { matchId: string }).matchId;
+    const started2 = await app.inject({
+      method: 'POST',
+      url: `/api/matches/${matchId2}/start`,
+      headers: authed(admin),
+      payload: {},
+    });
+    expect(started2.statusCode, started2.body).toBe(200);
+
+    // O jogador, ao (re)logar, deve ver APENAS a run da sessao 2 — nunca a da
+    // sessao 1 cancelada, mesmo que ela tenha sido criada primeiro.
+    const player = await login('jogx');
+    const me = await app.inject({
+      method: 'GET',
+      url: '/api/auth/me',
+      headers: { cookie: player.cookie },
+    });
+    const runIds = (me.json() as { authorizedRunIds: string[] }).authorizedRunIds;
+    expect(runIds).toHaveLength(1);
+
+    const snapshot = await app.inject({
+      method: 'GET',
+      url: `/api/runs/${runIds[0]}/snapshot`,
+      headers: { cookie: player.cookie },
+    });
+    expect(snapshot.statusCode).toBe(200);
+    const body = snapshot.json() as { status: string };
+    expect(body.status).toBe('ACTIVE');
+  });
+
+  it('gabarito da rodada: ADMIN consulta, PLAYER nunca acessa', async () => {
+    await createUser('admin', 'ADMIN');
+    const admin = await login('admin');
+
+    const teamIds: string[] = [];
+    for (const [teamName, playerLogin] of [
+      ['Equipe Alfa', 'jogp'],
+      ['Equipe Beta', 'jogq'],
+    ] as const) {
+      const userId = await createUser(playerLogin, 'PLAYER');
+      const res = await app.inject({
+        method: 'POST',
+        url: '/api/admin/teams',
+        headers: authed(admin),
+        payload: { name: teamName, memberIds: [userId] },
+      });
+      expect(res.statusCode).toBe(201);
+      teamIds.push((res.json() as { teamId: string }).teamId);
+    }
+
+    const created = await app.inject({
+      method: 'POST',
+      url: '/api/matches',
+      headers: authed(admin),
+      payload: { title: 'Sessao gabarito', teamIds },
+    });
+    const matchId = (created.json() as { matchId: string }).matchId;
+    const started = await app.inject({
+      method: 'POST',
+      url: `/api/matches/${matchId}/start`,
+      headers: authed(admin),
+      payload: {},
+    });
+    expect(started.statusCode, started.body).toBe(200);
+
+    const player = await login('jogp');
+    const me = await app.inject({
+      method: 'GET',
+      url: '/api/auth/me',
+      headers: { cookie: player.cookie },
+    });
+    const runId = (me.json() as { authorizedRunIds: string[] }).authorizedRunIds[0]!;
+
+    // ADMIN consulta o gabarito: recebe paciente zero + vetor.
+    const adminView = await app.inject({
+      method: 'GET',
+      url: `/api/admin/runs/${runId}/scenario-truth`,
+      headers: authed(admin),
+    });
+    expect(adminView.statusCode, adminView.body).toBe(200);
+    const truth = adminView.json() as {
+      runId: string;
+      patientZeroAssetId: string;
+      patientZeroHostname: string;
+      vector: string;
+    };
+    expect(truth.runId).toBe(runId);
+    expect(typeof truth.patientZeroAssetId).toBe('string');
+    expect(typeof truth.patientZeroHostname).toBe('string');
+    expect(['PHISHING', 'USB', 'PIRATED_SOFTWARE']).toContain(truth.vector);
+
+    // PLAYER jamais acessa esta rota, mesmo sendo integrante da propria run.
+    const playerView = await app.inject({
+      method: 'GET',
+      url: `/api/admin/runs/${runId}/scenario-truth`,
+      headers: { cookie: player.cookie },
+    });
+    expect(playerView.statusCode).toBe(403);
+    expect(playerView.body).not.toContain(truth.patientZeroAssetId);
+    expect(playerView.body).not.toContain(truth.vector);
+
+    // A consulta do admin fica auditada, sem persistir o VALOR do gabarito.
+    const auditRow = handle.db
+      .prepare(
+        `SELECT detail_json AS detailJson FROM audit_events
+          WHERE action = 'SCENARIO_TRUTH_VIEWED' AND target_id = ? LIMIT 1`,
+      )
+      .get(runId) as { detailJson: string } | undefined;
+    expect(auditRow).toBeDefined();
+    expect(auditRow!.detailJson).not.toContain(truth.patientZeroAssetId);
+    expect(auditRow!.detailJson).not.toContain(truth.vector);
+  });
+
   it('rejeita comando de jogo quando a sessao esta pausada', async () => {
     await createUser('admin', 'ADMIN');
     const admin = await login('admin');

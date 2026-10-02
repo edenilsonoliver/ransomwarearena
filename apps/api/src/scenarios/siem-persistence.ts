@@ -15,7 +15,7 @@ import type { GeneratedLog } from './siem-log-generator.js';
 
 export function persistSiemLogs(handle: DatabaseHandle, logs: readonly GeneratedLog[]): void {
   const insert = handle.db.prepare(
-    `INSERT INTO simulated_logs
+    `INSERT OR IGNORE INTO simulated_logs
        (id, run_id, asset_id, timestamp_utc, available_at_game_ms, source, event_type,
         structured_json, search_text)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,

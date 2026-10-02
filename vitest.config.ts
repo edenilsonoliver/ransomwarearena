@@ -23,5 +23,9 @@ export default defineConfig({
     exclude: ['tests/e2e/**'],
     reporters: ['default'],
     pool: 'forks',
+    // Testes HTTP fazem hash de senha real (Argon2) e a pasta do projeto fica no OneDrive:
+    // os padroes de 5 s/10 s davam falso negativo quando o disco ou a CPU engasgavam.
+    testTimeout: 30_000,
+    hookTimeout: 30_000,
   },
 });

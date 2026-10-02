@@ -54,6 +54,19 @@ export interface MonitorParticipant {
   ready: boolean;
 }
 
+/**
+ * Gabarito de uma run, consultado explicitamente por ADMIN/FACILITATOR
+ * (`GET /admin/runs/:runId/scenario-truth`). Contem campos que NUNCA aparecem
+ * em nenhum outro DTO deste cliente — nao reutilizar fora da tela admin.
+ */
+export interface ScenarioTruth {
+  runId: string;
+  teamName: string;
+  patientZeroAssetId: string;
+  patientZeroHostname: string;
+  vector: string;
+}
+
 export interface MonitorView {
   matchId: string;
   title: string;
@@ -62,6 +75,7 @@ export interface MonitorView {
   runs: {
     runId: string;
     teamName: string;
+    teamColor: string;
     status: string;
     score: number;
     assetsSummary: {
@@ -71,6 +85,10 @@ export interface MonitorView {
       encrypted: number;
       isolated: number;
     };
+    /** ERP (a "joia da coroa") criptografado = derrota da equipe. */
+    erpEncrypted: boolean;
+    /** Diagnostico do SIEM (paciente zero + vetor) ja acertado pela equipe. */
+    diagnosisSolved: boolean;
     participants: MonitorParticipant[];
   }[];
   lobby: { teamId: string; teamName: string; members: MonitorParticipant[] }[];
@@ -218,10 +236,22 @@ export class ApiError extends Error {
     readonly status: number,
     readonly code: string,
     message: string,
+    /** Corpo completo do erro, para respostas com detalhes (ex.: erros por linha). */
+    readonly body?: unknown,
   ) {
     super(message);
     this.name = 'ApiError';
   }
+}
+
+export interface CsvImportResult {
+  users: { line: number; login: string; displayName: string; role: string; team: string | null }[];
+  createdTeams: string[];
+}
+
+export interface CsvImportLineError {
+  line: number;
+  message: string;
 }
 
 /** Le o cookie CSRF (legivel por JS de proposito; a sessao segue HttpOnly). */
@@ -257,6 +287,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
       response.status,
       err?.code ?? 'UNKNOWN',
       err?.message ?? 'Falha na requisicao.',
+      body,
     );
   }
   return body as T;
@@ -376,6 +407,10 @@ export const apiClient = {
     });
   },
 
+  importUsersCsv(csv: string): Promise<CsvImportResult> {
+    return request('/admin/users/import', { method: 'POST', body: JSON.stringify({ csv }) });
+  },
+
   listTeams(): Promise<{ teams: AdminTeam[] }> {
     return request('/admin/teams');
   },
@@ -401,6 +436,10 @@ export const apiClient = {
 
   monitor(matchId: string): Promise<MonitorView> {
     return request(`/admin/matches/${encodeURIComponent(matchId)}/monitor`);
+  },
+
+  scenarioTruth(runId: string): Promise<ScenarioTruth> {
+    return request(`/admin/runs/${encodeURIComponent(runId)}/scenario-truth`);
   },
 
   startMatchForced(matchId: string, forceWithAbsent: boolean): Promise<{ started: boolean }> {

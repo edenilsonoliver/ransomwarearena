@@ -11,13 +11,21 @@
  * - um FACILITATOR so ve as sessoes atribuidas a ele em `match_facilitators`;
  *   um ADMIN ve qualquer uma; um PLAYER recebe 403;
  * - o resumo e AGREGADO por condicao. O gabarito da rodada (paciente zero,
- *   vetor, ordem de alvos, arquivo vencedor) NAO e exposto aqui: a leitura de
- *   gabarito em area privada e da fase de debriefing (US4), fora deste escopo.
+ *   vetor, ordem de alvos, arquivo vencedor) NAO e exposto aqui.
+ *
+ * Este arquivo tambem registra `GET /api/admin/runs/:runId/scenario-truth`,
+ * que E EXATAMENTE a excecao citada acima: consulta administrativa explicita
+ * ao gabarito de uma run especifica, para ADMIN ou FACILITATOR atribuido a
+ * sessao, usada quando quem conduz o exercicio precisa conferir/confirmar a
+ * resposta correta do desafio de diagnostico do SIEM. Cada consulta e
+ * auditada (`SCENARIO_TRUTH_VIEWED`) sem persistir o VALOR do gabarito na
+ * trilha (ver `redactDetail`).
  */
 import type { FastifyInstance } from 'fastify';
 import { RESPONSE_FIELD_ALLOWLIST, type MatchStatus, type RunStatus } from '@acme/contracts';
 import type { DatabaseHandle } from '../../db/connection.js';
-import { AuthGuard, forbidden, project } from '../identity/auth-middleware.js';
+import { AuditLog } from '../audit/audit-log.js';
+import { AuthGuard, forbidden, notFound, project, projectUnguarded } from '../identity/auth-middleware.js';
 import type { SessionService } from '../identity/session-service.js';
 import { MatchLifecycle } from './match-lifecycle.js';
 
@@ -40,6 +48,7 @@ export function registerFacilitatorMonitorRoutes(
 ): void {
   const guard = new AuthGuard(deps.handle, deps.sessions);
   const lifecycle = new MatchLifecycle(deps.handle);
+  const audit = new AuditLog(deps.handle);
 
   app.get('/api/admin/matches/:id/monitor', async (request) => {
     const user = guard.requireRole(request, 'FACILITATOR');
@@ -56,10 +65,20 @@ export function registerFacilitatorMonitorRoutes(
     const runs = (
       deps.handle.db
         .prepare(
-          `SELECT id AS runId, team_name_snapshot AS teamName, status, score
-             FROM match_teams WHERE match_id = ? ORDER BY team_name_snapshot`,
+          `SELECT mt.id AS runId, mt.team_name_snapshot AS teamName, mt.status, mt.score,
+                  t.color AS teamColor
+             FROM match_teams mt
+             LEFT JOIN teams t ON t.id = mt.team_id
+            WHERE mt.match_id = ?
+            ORDER BY mt.team_name_snapshot`,
         )
-        .all(id) as { runId: string; teamName: string; status: RunStatus; score: number }[]
+        .all(id) as {
+        runId: string;
+        teamName: string;
+        status: RunStatus;
+        score: number;
+        teamColor: string | null;
+      }[]
     ).map((run) => {
       const summary = deps.handle.db
         .prepare(
@@ -80,6 +99,22 @@ export function registerFacilitatorMonitorRoutes(
         isolated: Number(summary.isolated ?? 0),
       };
 
+      // ERP especificamente (a "joia da coroa"): criptografado = derrota.
+      const erp = deps.handle.db
+        .prepare(`SELECT condition FROM assets WHERE run_id = ? AND role = 'ERP'`)
+        .get(run.runId) as { condition: string } | undefined;
+      const erpEncrypted = erp?.condition === 'ENCRYPTED';
+
+      // Diagnostico resolvido: booleano apenas (sem ler o gabarito em si — o
+      // mesmo padrao ja usado por `investigation-routes.ts`/FR-069).
+      const diagnosisSolved =
+        (deps.handle.db
+          .prepare(
+            `SELECT 1 AS ok FROM investigation_attempts
+              WHERE run_id = ? AND is_correct = 1 LIMIT 1`,
+          )
+          .get(run.runId) as { ok: number } | undefined) !== undefined;
+
       const participants = deps.handle.db
         .prepare(
           `SELECT user_id AS userId, display_name_snapshot AS displayName,
@@ -92,9 +127,12 @@ export function registerFacilitatorMonitorRoutes(
         {
           runId: run.runId,
           teamName: run.teamName,
+          teamColor: run.teamColor ?? '#59DCE8',
           status: run.status,
           score: run.score,
           assetsSummary,
+          erpEncrypted,
+          diagnosisSolved,
           participants: participants.map((p) => ({
             userId: p.userId,
             displayName: p.displayName,
@@ -120,6 +158,65 @@ export function registerFacilitatorMonitorRoutes(
       runs,
       lobby,
     };
+  });
+
+  /**
+   * Gabarito de uma run especifica (paciente zero + vetor), para ADMIN ou
+   * FACILITATOR atribuido a sessao daquela run. Nunca reutiliza `project()`
+   * (que bloqueia estes campos por design para DTOs de jogador) — usa
+   * `projectUnguarded` com a allowlist dedicada `ADMIN.scenarioTruth`.
+   */
+  app.get('/api/admin/runs/:runId/scenario-truth', async (request) => {
+    const user = guard.requireRole(request, 'FACILITATOR');
+    const { runId } = request.params as { runId: string };
+
+    const run = deps.handle.db
+      .prepare(
+        `SELECT mt.id AS runId, mt.match_id AS matchId, mt.team_name_snapshot AS teamName
+           FROM match_teams mt WHERE mt.id = ?`,
+      )
+      .get(runId) as { runId: string; matchId: string; teamName: string } | undefined;
+    if (!run) throw notFound();
+
+    if (user.role === 'FACILITATOR') {
+      const assigned = deps.handle.db
+        .prepare('SELECT 1 AS ok FROM match_facilitators WHERE match_id = ? AND user_id = ?')
+        .get(run.matchId, user.userId) as { ok: number } | undefined;
+      if (!assigned) throw forbidden();
+    }
+
+    const scenario = deps.handle.db
+      .prepare(
+        `SELECT rs.patient_zero_asset_id AS patientZeroAssetId,
+                rs.vector AS vector,
+                a.hostname AS patientZeroHostname
+           FROM run_scenarios rs
+           JOIN assets a ON a.id = rs.patient_zero_asset_id
+          WHERE rs.run_id = ?`,
+      )
+      .get(runId) as
+      | { patientZeroAssetId: string; vector: string; patientZeroHostname: string }
+      | undefined;
+    if (!scenario) throw notFound();
+
+    audit.record({
+      actorId: user.userId,
+      action: 'SCENARIO_TRUTH_VIEWED',
+      targetType: 'run',
+      targetId: runId,
+      detail: { matchId: run.matchId, teamName: run.teamName },
+    });
+
+    return projectUnguarded(
+      {
+        runId: run.runId,
+        teamName: run.teamName,
+        patientZeroAssetId: scenario.patientZeroAssetId,
+        patientZeroHostname: scenario.patientZeroHostname,
+        vector: scenario.vector,
+      },
+      RESPONSE_FIELD_ALLOWLIST.ADMIN.scenarioTruth,
+    );
   });
 }
 

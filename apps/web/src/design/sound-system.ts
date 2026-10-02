@@ -320,11 +320,12 @@ export class SoundSystem {
  *
  * `FILE_CREATED` retorna `null` DE PROPOSITO: tocar qualquer som de "protecao
  * correta" por arquivo criado entregaria o marcador de protecao (secao 13.4 e
- * FR-040). O acerto da protecao so e sonorizado pelo `RUN_ENDED` de vitoria.
+ * FR-040). O acerto da protecao so e sonorizado pelo marco `ASSETS_PROTECTED`
+ * (todos os sobreviventes protegidos) e pelo `RUN_ENDED` de vitoria.
  */
 export function effectForEvent(
   eventType: string,
-  payload?: { status?: string } | undefined,
+  payload?: { status?: string; accepted?: boolean; correct?: boolean } | undefined,
 ): SoundEffect | null {
   switch (eventType) {
     case 'ASSET_ALERT_STARTED':
@@ -333,8 +334,11 @@ export function effectForEvent(
       return 'ISOLATION_CONFIRMED';
     case 'ASSET_ENCRYPTED':
       return 'ENCRYPTED';
+    case 'ASSETS_PROTECTED':
+      return 'VICTORY';
     case 'DIAGNOSIS_RESULT':
-      return payload?.status === 'DIAGNOSIS_CORRECT' ? 'DIAGNOSIS_CORRECT' : null;
+      if (payload?.accepted === false) return null;
+      return payload?.correct === true ? 'DIAGNOSIS_CORRECT' : 'INVALID_ACTION';
     case 'RUN_ENDED':
       return payload?.status === 'WON_PROTECTION' ? 'VICTORY' : 'DEFEAT';
     default:

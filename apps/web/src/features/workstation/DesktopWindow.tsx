@@ -33,7 +33,29 @@ export function DesktopWindow({
   onCreateFile,
 }: DesktopWindowProps): JSX.Element {
   const [tab, setTab] = useState<Tab>('files');
+  const [createdNotice, setCreatedNotice] = useState<string | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
+
+  // Trocar de host sempre reabre na lista de arquivos, sem formulario pendurado.
+  useEffect(() => {
+    setTab('files');
+    setCreatedNotice(null);
+  }, [asset.assetId]);
+
+  // Arquivo criado com sucesso: fecha o formulario e mostra a lista atualizada.
+  const handleCreateFile = async (name: string): Promise<{ ok: boolean; message: string }> => {
+    const result = await onCreateFile(name);
+    if (result.ok) {
+      setCreatedNotice(result.message);
+      setTab('files');
+    }
+    return result;
+  };
+
+  const openTab = (next: Tab): void => {
+    setCreatedNotice(null);
+    setTab(next);
+  };
   /** Elemento do mapa que abriu o desktop: o foco volta para ele (FR-059). */
   const openerRef = useRef<Element | null>(null);
 
@@ -75,7 +97,7 @@ export function DesktopWindow({
 
   return (
     <section
-      className="acme-panel"
+      className="acme-crt-frame acme-crt-frame--green"
       aria-label={`Desktop de ${asset.hostname}`}
       data-testid="desktop-window"
     >
@@ -98,7 +120,7 @@ export function DesktopWindow({
           >
             {asset.hostname}
           </h2>
-          <span style={{ fontSize: 12, color: 'var(--acme-furniture)' }}>
+          <span style={{ fontSize: 12, color: 'var(--acme-crt-green)', opacity: 0.65 }}>
             {asset.ip} · {asset.fictionalUser} · {stateLabel(asset)}
           </span>
         </div>
@@ -141,7 +163,7 @@ export function DesktopWindow({
               : order[(current - 1 + order.length) % order.length];
           if (next) {
             event.preventDefault();
-            setTab(next);
+            openTab(next);
           }
         }}
       >
@@ -149,7 +171,7 @@ export function DesktopWindow({
           type="button"
           aria-pressed={tab === 'files'}
           data-testid="open-files"
-          onClick={() => setTab('files')}
+          onClick={() => openTab('files')}
         >
           Arquivos
         </button>
@@ -159,14 +181,14 @@ export function DesktopWindow({
               type="button"
               aria-pressed={tab === 'nic'}
               data-testid="open-nic"
-              onClick={() => setTab('nic')}
+              onClick={() => openTab('nic')}
             >
               Placa de rede
             </button>
             <button
               type="button"
               aria-pressed={tab === 'create'}
-              onClick={() => setTab('create')}
+              onClick={() => openTab('create')}
               data-testid="open-create-file"
             >
               Criar arquivo
@@ -179,6 +201,16 @@ export function DesktopWindow({
         {tab === 'files' && (
           <div aria-label="Arquivos do host">
             <h3 style={{ fontSize: 14 }}>Arquivos em C:\</h3>
+            {/* Confirmacao neutra: nunca indica se o nome era o marcador (FR-040). */}
+            {createdNotice && (
+              <p
+                aria-live="polite"
+                data-testid="create-file-feedback"
+                style={{ fontSize: 13, color: 'var(--acme-success)' }}
+              >
+                {createdNotice}
+              </p>
+            )}
             <ul data-testid="file-list" style={{ fontSize: 13, paddingLeft: 18 }}>
               {files.map((file) => (
                 // Nenhum indicador de "arquivo vencedor" aqui (FR-040).
@@ -191,7 +223,7 @@ export function DesktopWindow({
           <NetworkAdapterPanel asset={asset} {...(busy === undefined ? {} : { busy })} onDisable={onDisableNic} />
         )}
         {tab === 'create' && !isItConsole && (
-          <CreateFileForm {...(busy === undefined ? {} : { disabled: busy })} onCreate={onCreateFile} />
+          <CreateFileForm {...(busy === undefined ? {} : { disabled: busy })} onCreate={handleCreateFile} />
         )}
       </div>
     </section>

@@ -19,11 +19,15 @@ import {
   advanceTo,
   createHarness,
   startTwoTeamMatch,
+  submitCorrectDiagnosis,
   type Harness,
   type StartedMatch,
 } from '../harness.js';
 
-/** Leva a run indicada a WON_PROTECTION criando o marcador nos 11 ativos. */
+/**
+ * Leva a run indicada a WON_PROTECTION: marcador nos 11 ativos + diagnostico
+ * correto (+500 de protecao, +500 de diagnostico).
+ */
 function winByProtection(h: Harness, match: StartedMatch, side: 'teamA' | 'teamB'): void {
   const runId = match[side].runId;
   const actorId = match[side].players[0]!;
@@ -41,6 +45,7 @@ function winByProtection(h: Harness, match: StartedMatch, side: 'teamA' | 'teamB
       { runId, matchId: match.matchId, actorId },
     );
   }
+  submitCorrectDiagnosis(h, match, runId, actorId);
 }
 
 describe('T089 nenhum gabarito antes do encerramento global', () => {
@@ -274,7 +279,7 @@ describe('T089 nenhum gabarito antes do encerramento global', () => {
       expect(rows).toHaveLength(1);
       const row = rows[0]!;
       expect(row.matchId).toBe(match.matchId);
-      expect(row.bestScore).toBe(500);
+      expect(row.bestScore).toBe(1000);
       expect(row.scenarioVersion).toBe('v1');
       expect(row.difficulty.roundDurationMs).toBe(DEFAULT_CADENCE.roundDurationMs);
       // Nao existe campo de total agregado entre sessoes.

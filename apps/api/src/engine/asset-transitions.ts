@@ -1,11 +1,13 @@
 /**
  * Transicoes de estado de um ativo (T025) — data-model.md "Maquina de estados".
  *
- * NORMAL (sem marcador) --[slot de ataque]--> ALERT (deadline = agora + 15s)
+ * NORMAL (sem marcador) --[slot de ataque]--> ALERT (deadline = agora + 10s)
  * NORMAL (com marcador) --[slot de ataque]--> NORMAL (execucao suprimida)
  * ALERT --[firewall antes do prazo]--> NORMAL + ISOLATED_FW (+10, uma vez)
  * ALERT --[NIC antes do prazo]-------> NORMAL + NIC_DISABLED (+5, uma vez)
  * ALERT --[marcador criado antes do prazo]--> NORMAL (cancela deadline, 0 pontos)
+ * NORMAL + ISOLATED_FW|NIC_DISABLED (sem marcador)
+ *        --[contencao expira]---------> NORMAL + CONNECTED (volta a ser alvo)
  * ALERT --[prazo atingido]-----------> ENCRYPTED (somente resgate)
  * ENCRYPTED --[qualquer comando]-----> rejeitado, estado inalterado
  *
@@ -121,6 +123,30 @@ export function containAsset(
       containmentScored: true,
       revision: asset.revision + 1,
     },
+  };
+}
+
+export type ReleaseOutcome =
+  | { released: true; asset: EngineAsset; method: ContainmentMethod }
+  /** Nada a desfazer: ja conectado, fora de NORMAL ou protegido pelo marcador. */
+  | { released: false };
+
+/**
+ * O agente malicioso desfaz a contencao (firewall/NIC) de um ativo: ele volta a
+ * ficar CONNECTED e, portanto, suscetivel a um novo ataque.
+ *
+ * Um ativo com o marcador de protecao nunca e tocado — essa protecao e
+ * permanente e independe da conectividade.
+ */
+export function releaseContainment(asset: EngineAsset, marker: string): ReleaseOutcome {
+  if (asset.connectivity === 'CONNECTED') return { released: false };
+  if (asset.condition !== 'NORMAL') return { released: false };
+  if (hasProtectionMarker(asset, marker)) return { released: false };
+
+  return {
+    released: true,
+    method: asset.connectivity === 'ISOLATED_FW' ? 'FIREWALL' : 'NIC',
+    asset: { ...asset, connectivity: 'CONNECTED', revision: asset.revision + 1 },
   };
 }
 

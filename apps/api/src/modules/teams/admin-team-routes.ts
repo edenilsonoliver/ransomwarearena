@@ -58,11 +58,18 @@ export function registerAdminTeamRoutes(app: FastifyInstance, deps: AdminTeamRou
     async (request, reply) => {
       guard.requireRole(request, 'ADMIN');
       const body = request.body as { name: string; color?: string; memberIds?: string[] };
-      const team = teams.create({ name: body.name, ...(body.color ? { color: body.color } : {}) });
-      for (const userId of body.memberIds ?? []) {
-        assertActiveUser(deps.handle, userId);
-        teams.addMember(team.teamId, userId);
-      }
+      // Tudo ou nada: se um integrante ja pertence a outra equipe, a equipe nao nasce.
+      const team = deps.handle.transaction(() => {
+        const created = teams.create({
+          name: body.name,
+          ...(body.color ? { color: body.color } : {}),
+        });
+        for (const userId of new Set(body.memberIds ?? [])) {
+          assertActiveUser(deps.handle, userId);
+          teams.addMember(created.teamId, userId);
+        }
+        return created;
+      });
       return reply.code(201).send(toDto(team.teamId));
     },
   );

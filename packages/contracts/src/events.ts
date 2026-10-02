@@ -16,8 +16,10 @@ export const DOMAIN_EVENT_TYPES = [
   'RUN_STARTED',
   'ASSET_ALERT_STARTED',
   'ASSET_ISOLATED',
+  'ASSET_PROTECTION_REMOVED',
   'ASSET_ENCRYPTED',
   'FILE_CREATED',
+  'ASSETS_PROTECTED',
   'LOGS_AVAILABLE',
   'SCORE_CHANGED',
   'INVESTIGATION_UPDATED',
@@ -45,6 +47,17 @@ export interface AssetIsolatedPayload {
   pointsAwarded: number;
 }
 
+/**
+ * O agente malicioso desfez a contencao (firewall ou NIC) do ativo: ele voltou a
+ * ficar suscetivel a ataques. So e emitido para ativos SEM o marcador; a ausencia
+ * do evento para um ativo contido nao confirma o marcador (o ativo pode apenas
+ * ainda nao ter expirado), entao nao e um oraculo util sobre o nome do arquivo.
+ */
+export interface AssetProtectionRemovedPayload {
+  assetId: string;
+  method: ContainmentMethod;
+}
+
 export interface AssetEncryptedPayload {
   assetId: string;
 }
@@ -53,6 +66,14 @@ export interface FileCreatedPayload {
   assetId: string;
   fileName: string;
   /** Proibido: nenhum campo indica se este nome e a solucao (FR-040). */
+}
+
+/**
+ * Marco: todos os ativos de negocio ainda nao criptografados tem o marcador.
+ * NAO encerra a rodada (a vitoria exige tambem o diagnostico do SIEM).
+ */
+export interface AssetsProtectedPayload {
+  savedAssetsCount: number;
 }
 
 export interface LogsAvailablePayload {
@@ -71,6 +92,8 @@ export interface InvestigationUpdatedPayload {
 }
 
 export interface DiagnosisResultPayload {
+  /** False quando a submissao foi recusada (cooldown/limite) sem contar tentativa. */
+  accepted: boolean;
   correct: boolean;
   attemptsUsed: number;
   attemptsRemaining: number;
@@ -105,8 +128,10 @@ export type DomainEventPayloadByType = {
   RUN_STARTED: RunStartedPayload;
   ASSET_ALERT_STARTED: AssetAlertStartedPayload;
   ASSET_ISOLATED: AssetIsolatedPayload;
+  ASSET_PROTECTION_REMOVED: AssetProtectionRemovedPayload;
   ASSET_ENCRYPTED: AssetEncryptedPayload;
   FILE_CREATED: FileCreatedPayload;
+  ASSETS_PROTECTED: AssetsProtectedPayload;
   LOGS_AVAILABLE: LogsAvailablePayload;
   SCORE_CHANGED: ScoreChangedPayload;
   INVESTIGATION_UPDATED: InvestigationUpdatedPayload;

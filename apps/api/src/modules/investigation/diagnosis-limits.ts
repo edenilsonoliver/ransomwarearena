@@ -13,6 +13,3 @@ export const MAX_DIAGNOSIS_ATTEMPTS = 3;
 
 /** Tamanho maximo da justificativa (FR-048). */
 export const MAX_JUSTIFICATION_LENGTH = 1_000;
-
-/** Minimo de evidencias, obrigatoriamente de fontes diferentes (FR-048). */
-export const MIN_EVIDENCE_COUNT = 2;

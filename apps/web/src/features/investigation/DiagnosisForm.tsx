@@ -2,15 +2,15 @@
  * T076 — Formulario de diagnostico do incidente (FR-048, FR-049, FR-050).
  *
  * Campos: paciente zero (entre os 10 PCs de negocio), vetor de entrada (3
- * opcoes), usuario ficticio associado, evidencias vinculadas (>= 2, de fontes
- * diferentes) e justificativa de ate 1.000 caracteres.
+ * opcoes), usuario ficticio associado, evidencias vinculadas (OPCIONAIS — o
+ * jogador pode enviar sem nenhuma) e justificativa de ate 1.000 caracteres.
  *
  * GUARDRAIL (FR-050): o feedback de erro exibido e a mensagem que o SERVIDOR
  * devolveu. O componente nao deriva dica alguma sobre qual campo estaria errado
  * — nao existe validacao local de "resposta correta", porque a resposta nao
  * existe no cliente.
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ATTACK_VECTORS, type AttackVector, type PublicAsset } from '@acme/contracts';
 
 /** Rotulos em portugues das opcoes publicas de vetor (FR-048). */
@@ -30,6 +30,32 @@ export interface EvidenceRef {
   eventType: string;
 }
 
+/**
+ * Tempo de jogo "vivo" a partir do ultimo valor sincronizado com o servidor.
+ *
+ * O valor sincronizado so muda quando o snapshot e relido; usa-lo cru para o
+ * cooldown o deixaria parado — o "Aguarde Ns" nunca desceria e o botao de envio
+ * nao voltaria depois de uma tentativa errada. Entre sincronizacoes o relogio
+ * anda localmente (apenas para exibicao; o servidor segue sendo a autoridade e
+ * recusa um envio fora do cooldown).
+ */
+function useLiveGameTime(syncedGameTimeMs: number, running: boolean): number {
+  const [liveMs, setLiveMs] = useState(syncedGameTimeMs);
+
+  useEffect(() => {
+    setLiveMs(syncedGameTimeMs);
+    if (!running) return;
+    const anchor = Date.now();
+    const timer = setInterval(
+      () => setLiveMs(syncedGameTimeMs + (Date.now() - anchor)),
+      500,
+    );
+    return () => clearInterval(timer);
+  }, [syncedGameTimeMs, running]);
+
+  return liveMs;
+}
+
 export interface DiagnosisFeedback {
   result: string;
   message: string;
@@ -43,8 +69,10 @@ export interface DiagnosisFormProps {
   maxAttempts: number;
   /** Instante de jogo em que o cooldown expira; null se nao houver. */
   cooldownUntilGameMs: number | null;
-  /** Tempo de jogo corrente, para calcular o cooldown restante. */
+  /** Ultimo tempo de jogo sincronizado com o servidor; o formulario o faz andar. */
   gameTimeMs: number;
+  /** False com a partida pausada ou encerrada: o relogio (e o cooldown) param. */
+  clockRunning?: boolean;
   solved: boolean;
   busy?: boolean;
   feedback: DiagnosisFeedback | null;
@@ -65,7 +93,8 @@ export function DiagnosisForm({
   attemptsRemaining,
   maxAttempts,
   cooldownUntilGameMs,
-  gameTimeMs,
+  gameTimeMs: syncedGameTimeMs,
+  clockRunning = true,
   solved,
   busy,
   feedback,
@@ -83,20 +112,19 @@ export function DiagnosisForm({
   const [fictionalUser, setFictionalUser] = useState('');
   const [justification, setJustification] = useState('');
 
-  const distinctSources = new Set(evidence.map((e) => e.source));
+  const gameTimeMs = useLiveGameTime(syncedGameTimeMs, clockRunning);
   const cooldownRemainingMs =
     cooldownUntilGameMs === null ? 0 : Math.max(0, cooldownUntilGameMs - gameTimeMs);
   const inCooldown = cooldownRemainingMs > 0;
   const limitReached = attemptsRemaining <= 0;
 
+  // Evidencias vinculadas sao OPCIONAIS: nao bloqueiam o envio do diagnostico.
   const canSubmit =
     !busy &&
     !inCooldown &&
     !limitReached &&
     patientZeroAssetId !== '' &&
     vector !== '' &&
-    evidence.length >= 2 &&
-    distinctSources.size >= 2 &&
     justification.length <= MAX_JUSTIFICATION;
 
   /** Sugere o usuario ficticio do host escolhido, sem impedir edicao. */
@@ -172,7 +200,7 @@ export function DiagnosisForm({
       </h4>
       {evidence.length === 0 ? (
         <p style={{ fontSize: 12, color: 'var(--acme-furniture)' }}>
-          Marque eventos no console do SIEM para vincula-los aqui.
+          Opcional: marque eventos no console do SIEM para vincula-los aqui.
         </p>
       ) : (
         <ul style={{ fontSize: 12, paddingLeft: 16, margin: '0 0 6px' }} data-testid="diagnosis-evidence-list">
@@ -191,12 +219,6 @@ export function DiagnosisForm({
           ))}
         </ul>
       )}
-      {evidence.length > 0 && distinctSources.size < 2 && (
-        <p style={{ fontSize: 12 }} role="status" data-testid="diagnosis-evidence-hint">
-          Sao necessarias evidencias de pelo menos duas fontes diferentes.
-        </p>
-      )}
-
       <label htmlFor="diag-justification" style={{ fontSize: 12 }}>
         Justificativa ({justification.length}/{MAX_JUSTIFICATION})
       </label>
@@ -210,7 +232,8 @@ export function DiagnosisForm({
         style={{ width: '100%' }}
       />
 
-      {inCooldown && (
+      {/* Sem tentativas restantes o cooldown e irrelevante: so o limite aparece. */}
+      {inCooldown && !limitReached && (
         <p style={{ fontSize: 12 }} role="status" data-testid="diagnosis-cooldown">
           Aguarde {Math.ceil(cooldownRemainingMs / 1000)}s para uma nova tentativa.
         </p>

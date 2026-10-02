@@ -35,6 +35,7 @@ import {
   normalizeLogin,
 } from './password.js';
 import type { SessionService } from './session-service.js';
+import { UserCsvImporter } from './user-csv-import.js';
 
 export interface AdminUserRoutesDeps {
   handle: DatabaseHandle;
@@ -224,6 +225,41 @@ export function registerAdminUserRoutes(app: FastifyInstance, deps: AdminUserRou
       }
 
       return toDto(readUser(id));
+    },
+  );
+
+  /**
+   * Importacao de contas em lote por CSV (opcional). Tudo ou nada: com qualquer
+   * linha invalida nada e gravado e a resposta 400 lista os erros por linha.
+   */
+  const importer = new UserCsvImporter(deps.handle);
+  app.post(
+    '/api/admin/users/import',
+    {
+      schema: {
+        body: {
+          type: 'object',
+          required: ['csv'],
+          additionalProperties: false,
+          properties: { csv: { type: 'string', minLength: 1, maxLength: 512_000 } },
+        },
+      },
+      preValidation: async (request) => {
+        guard.requireRole(request, 'ADMIN');
+      },
+    },
+    async (request, reply) => {
+      const actor = guard.requireRole(request, 'ADMIN');
+      const { csv } = request.body as { csv: string };
+      const result = await importer.import(csv, actor.userId);
+      if (!result.ok) {
+        return reply.code(400).send({
+          code: 'CSV_INVALID',
+          message: 'O arquivo tem erros; nenhuma conta foi importada.',
+          errors: result.errors,
+        });
+      }
+      return reply.code(201).send(result.summary);
     },
   );
 

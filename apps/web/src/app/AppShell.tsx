@@ -33,6 +33,7 @@ import { HistoryPanel } from '../features/results/HistoryPanel.js';
 import { UserAdminPanel } from '../features/admin/UserAdminPanel.js';
 import { TeamAdminPanel } from '../features/admin/TeamAdminPanel.js';
 import { MatchManagementPanel } from '../features/admin/MatchManagementPanel.js';
+import { CsvImportPanel } from '../features/admin/CsvImportPanel.js';
 import { LobbyScreen } from '../features/lobby/LobbyScreen.js';
 import { SiemConsole, type SiemFilters } from '../features/siem/SiemConsole.js';
 import {
@@ -41,10 +42,20 @@ import {
   type EvidenceRef,
 } from '../features/investigation/DiagnosisForm.js';
 import { HelpButton } from '../features/hud/HelpButton.js';
+import {
+  DiagnosisResultOverlay,
+  ProtectionMilestoneModal,
+  ProtectionRemovedToasts,
+  RunEndOverlay,
+  type DiagnosisFlash,
+  type ProtectionRemovedNotice,
+  type RunEndInfo,
+} from '../features/hud/GameOverlays.js';
 import { RulesModal } from '../features/lobby/RulesModal.js';
 import { ResponsiveLayout } from './ResponsiveLayout.js';
 import { initMotionPreferences } from '../design/motion-preferences.js';
 import { effectForEvent, soundSystem } from '../design/sound-system.js';
+import loginBackground from '../design/img/background.png';
 
 /**
  * Telas do fluxo de entrada (T085-T087):
@@ -61,8 +72,13 @@ function screenFor(me: AuthenticatedIdentity): Screen {
   return me.role === 'ADMIN' || me.role === 'FACILITATOR' ? 'admin' : 'lobby';
 }
 
+/** Avisos de protecao removida visiveis ao mesmo tempo (os mais recentes). */
+const MAX_PROTECTION_NOTICES = 2;
+
 export function AppShell(): JSX.Element {
   const [screen, setScreen] = useState<Screen>('login');
+  // Incrementado apos importar contas por CSV: remonta os paineis para recarregar.
+  const [adminDataVersion, setAdminDataVersion] = useState(0);
   const [identity, setIdentity] = useState<AuthenticatedIdentity | null>(null);
   const [snapshot, setSnapshot] = useState<RunSnapshot | null>(null);
   const [connection, setConnection] = useState<ConnectionState>('closed');
@@ -74,6 +90,12 @@ export function AppShell(): JSX.Element {
   const [allFinished, setAllFinished] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [protectionModalOpen, setProtectionModalOpen] = useState(false);
+  const [diagnosisFlash, setDiagnosisFlash] = useState<DiagnosisFlash | null>(null);
+  const [protectionNotices, setProtectionNotices] = useState<ProtectionRemovedNotice[]>([]);
+  const [sessionNotice, setSessionNotice] = useState<string | null>(null);
+  const [runEnd, setRunEnd] = useState<RunEndInfo | null>(null);
+  const runEndShownRef = useRef<string | null>(null);
   const [lobbyMatchId, setLobbyMatchId] = useState<string | null>(null);
   // --- User Story 2: console do SIEM e diagnostico ---
   const [siemOpen, setSiemOpen] = useState(false);
@@ -150,10 +172,53 @@ export function AppShell(): JSX.Element {
        * `FILE_CREATED` nao tem efeito por design: sonorizar cada arquivo criado
        * entregaria o marcador de protecao (secao 13.4).
        */
-      const effect = effectForEvent(event.type, event.payload as { status?: string } | undefined);
+      const effect = effectForEvent(
+        event.type,
+        event.payload as { status?: string; accepted?: boolean; correct?: boolean } | undefined,
+      );
       if (effect) soundSystem.play(effect, event.eventId);
 
       switch (event.type) {
+        case 'ASSETS_PROTECTED': {
+          setProtectionModalOpen(true);
+          void refreshSnapshot();
+          return;
+        }
+        case 'ASSET_PROTECTION_REMOVED': {
+          // O agente malicioso desfez firewall/NIC de um host: avisa a equipe.
+          const { assetId, method } = event.payload;
+          // Um aviso por host: o mais recente substitui o anterior do mesmo host.
+          setProtectionNotices((current) =>
+            [
+              { id: event.eventId, assetId, method },
+              ...current.filter((n) => n.id !== event.eventId && n.assetId !== assetId),
+            ].slice(0, MAX_PROTECTION_NOTICES),
+          );
+          void refreshSnapshot();
+          return;
+        }
+        case 'DIAGNOSIS_RESULT': {
+          const payload = event.payload;
+          // Recusas (cooldown/limite) nao sao tentativas: a mensagem ja aparece
+          // no formulario de quem enviou.
+          if (payload.accepted) {
+            setDiagnosisFlash({
+              correct: payload.correct,
+              attemptsRemaining: payload.attemptsRemaining,
+            });
+          }
+          void refreshSnapshot();
+          return;
+        }
+        case 'MATCH_PAUSED':
+        case 'MATCH_RESUMED': {
+          // O facilitador pausou/retomou: o HUD para/volta a contar na hora, sem
+          // esperar a proxima releitura do snapshot.
+          setPaused(event.type === 'MATCH_PAUSED');
+          setSyncedGameTimeMs(event.gameTimeMs);
+          void refreshSnapshot();
+          return;
+        }
         case 'CLOCK_SYNC': {
           const payload = event.payload as { gameTimeMs: number; matchPaused: boolean };
           setSyncedGameTimeMs(payload.gameTimeMs);
@@ -161,7 +226,18 @@ export function AppShell(): JSX.Element {
           return;
         }
         case 'RUN_ENDED': {
-          const payload = event.payload as { status: string; lostAssetsCount: number };
+          const payload = event.payload;
+          // O fim da rodada substitui o marco de protecao e o resultado do
+          // diagnostico, que podem ter chegado no mesmo comando.
+          setProtectionModalOpen(false);
+          setDiagnosisFlash(null);
+          setProtectionNotices([]);
+          runEndShownRef.current = event.runId;
+          setRunEnd({
+            status: payload.status,
+            finalScore: payload.finalScore,
+            lostAssetsCount: payload.lostAssetsCount,
+          });
           setNotice(
             payload.status === 'WON_PROTECTION'
               ? `Vitoria por protecao. Ativos perdidos: ${payload.lostAssetsCount}.`
@@ -222,6 +298,14 @@ export function AppShell(): JSX.Element {
       },
       onEvent: handleEvent,
       onConnectionState: setConnection,
+      // Sessao revogada (login em outro lugar, conta desativada): volta ao login.
+      onSessionEnded: () => {
+        setIdentity(null);
+        setSnapshot(null);
+        setProtectionNotices([]);
+        setSessionNotice('Sua sessao foi encerrada (outro login ou conta desativada). Entre novamente.');
+        setScreen('login');
+      },
     });
     clientRef.current = client;
     void client.connect();
@@ -230,6 +314,21 @@ export function AppShell(): JSX.Element {
       clientRef.current = null;
     };
   }, [screen, runId, handleEvent]);
+
+  // Quem recarrega/entra depois do fim tambem ve a tela de encerramento, uma vez.
+  useEffect(() => {
+    if (!snapshot || snapshot.status === 'ACTIVE') return;
+    if (runEndShownRef.current === snapshot.runId) return;
+    runEndShownRef.current = snapshot.runId;
+    setProtectionModalOpen(false);
+    setDiagnosisFlash(null);
+    setProtectionNotices([]);
+    setRunEnd({
+      status: snapshot.status,
+      finalScore: snapshot.score,
+      lostAssetsCount: snapshot.lostAssetsCount,
+    });
+  }, [snapshot]);
 
   // Placar da sessao.
   useEffect(() => {
@@ -308,23 +407,31 @@ export function AppShell(): JSX.Element {
   const sendCommand = useCallback(
     async (
       envelope: Parameters<typeof apiClient.sendCommand>[1],
-    ): Promise<{ ok: boolean; message: string }> => {
+    ): Promise<{ ok: boolean; message: string; result?: string }> => {
       if (!runId) return { ok: false, message: 'Sem rodada ativa.' };
       // Nunca confirmar otimisticamente: aguarda o commit do servidor.
       setBusy(true);
       try {
         const receipt = await apiClient.sendCommand(runId, envelope);
         await refreshSnapshot();
+        // A mensagem do servidor (quando ha) tem prioridade: e a que o diagnostico
+        // exibe literalmente (FR-050).
         if (receipt.accepted) {
           return {
             ok: true,
+            result: receipt.result,
             message:
-              receipt.pointsAwarded > 0
+              receipt.message ??
+              (receipt.pointsAwarded > 0
                 ? `Acao confirmada (+${receipt.pointsAwarded} pontos).`
-                : 'Acao confirmada.',
+                : 'Acao confirmada.'),
           };
         }
-        return { ok: false, message: describeRejection(receipt.result) };
+        return {
+          ok: false,
+          result: receipt.result,
+          message: receipt.message ?? describeRejection(receipt.result),
+        };
       } catch (err) {
         return { ok: false, message: err instanceof Error ? err.message : 'Falha na acao.' };
       } finally {
@@ -335,6 +442,7 @@ export function AppShell(): JSX.Element {
   );
 
   const reloadIdentity = useCallback(async () => {
+    setSessionNotice(null);
     const me = await apiClient.me();
     setIdentity(me);
     setScreen(screenFor(me));
@@ -347,12 +455,13 @@ export function AppShell(): JSX.Element {
       .finally(() => {
         setIdentity(null);
         setSnapshot(null);
+        setProtectionNotices([]);
         setScreen('login');
       });
   }, []);
 
   if (screen === 'login' || !identity) {
-    return <LoginScreen onLoggedIn={reloadIdentity} />;
+    return <LoginScreen onLoggedIn={reloadIdentity} notice={sessionNotice} />;
   }
 
   // Senha temporaria emitida pelo administrador: troca obrigatoria antes de
@@ -377,11 +486,12 @@ export function AppShell(): JSX.Element {
         {/* Cadastro de contas e equipes e exclusivo do papel Administrador. */}
         {identity.role === 'ADMIN' && (
           <>
-            <UserAdminPanel />
-            <TeamAdminPanel />
+            <CsvImportPanel onImported={() => setAdminDataVersion((v) => v + 1)} />
+            <UserAdminPanel key={`users-${adminDataVersion}`} />
+            <TeamAdminPanel key={`teams-${adminDataVersion}`} />
           </>
         )}
-        <MatchManagementPanel />
+        <MatchManagementPanel key={`matches-${adminDataVersion}`} />
         {/* Historico por equipe/sessao (US4) — visao de facilitador/admin. */}
         <HistoryPanel />
       </main>
@@ -402,7 +512,15 @@ export function AppShell(): JSX.Element {
 
   return (
     <main style={{ padding: 'var(--acme-gap)', display: 'grid', gap: 'var(--acme-gap)' }}>
-      <h1 style={{ fontSize: 20, margin: 0 }}>ACME Ransomware Arena</h1>
+      <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <h1 style={{ fontSize: 20, margin: 0 }}>ACME Ransomware Arena</h1>
+        <span style={{ fontSize: 14 }}>
+          {identity.displayName} ({identity.role}){' '}
+          <button type="button" onClick={logout}>
+            Sair
+          </button>
+        </span>
+      </header>
 
       <GameHud
         snapshot={snapshot}
@@ -507,6 +625,7 @@ export function AppShell(): JSX.Element {
             maxAttempts={investigation?.maxAttempts ?? 3}
             cooldownUntilGameMs={investigation?.cooldownUntilGameMs ?? null}
             gameTimeMs={syncedGameTimeMs}
+            clockRunning={!paused && snapshot.status === 'ACTIVE'}
             solved={investigation?.solved ?? false}
             busy={busy}
             feedback={diagnosisFeedback}
@@ -525,9 +644,11 @@ export function AppShell(): JSX.Element {
                   fictionalUser: input.fictionalUser,
                 },
               }).then((r) => {
-                // O feedback exibido e SEMPRE o do servidor (FR-050).
+                // O feedback exibido e SEMPRE o do servidor (FR-050). Um diagnostico
+                // incorreto e ACEITO pelo servidor (conta tentativa), entao `ok`
+                // sozinho nao distingue acerto de erro: vale o `result` do recibo.
                 setDiagnosisFeedback({
-                  result: r.ok ? 'DIAGNOSIS_CORRECT' : 'DIAGNOSIS_INCORRECT',
+                  result: r.result ?? (r.ok ? 'DIAGNOSIS_CORRECT' : 'DIAGNOSIS_INCORRECT'),
                   message: r.message,
                 });
                 void refreshInvestigation().catch(() => undefined);
@@ -624,6 +745,22 @@ export function AppShell(): JSX.Element {
           onClose={acknowledgeGameRules}
         />
       )}
+
+      {protectionModalOpen && (
+        <ProtectionMilestoneModal onClose={() => setProtectionModalOpen(false)} />
+      )}
+      {diagnosisFlash && (
+        <DiagnosisResultOverlay flash={diagnosisFlash} onClose={() => setDiagnosisFlash(null)} />
+      )}
+      {runEnd && <RunEndOverlay info={runEnd} onClose={() => setRunEnd(null)} />}
+      <ProtectionRemovedToasts
+        notices={protectionNotices}
+        hostLabel={(assetId) => {
+          const host = snapshot.assets.find((a) => a.assetId === assetId);
+          return host ? `${host.inventoryCode} (${host.hostname})` : 'host';
+        }}
+        onDismiss={(id) => setProtectionNotices((current) => current.filter((n) => n.id !== id))}
+      />
     </main>
   );
 }
@@ -654,51 +791,75 @@ function describeRejection(result: string): string {
   }
 }
 
-function LoginScreen({ onLoggedIn }: { onLoggedIn(): Promise<void> }): JSX.Element {
+function LoginScreen({
+  onLoggedIn,
+  notice = null,
+}: {
+  onLoggedIn(): Promise<void>;
+  notice?: string | null;
+}): JSX.Element {
   const [login, setLogin] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   return (
-    <main style={{ padding: 'var(--acme-gap)', maxWidth: 380 }}>
-      <h1 style={{ fontSize: 20 }}>ACME Ransomware Arena</h1>
-      <form
-        className="acme-panel"
-        onSubmit={(e) => {
-          e.preventDefault();
-          setError(null);
-          apiClient
-            .login(login, password)
-            .then(onLoggedIn)
-            .catch(() => setError('Credenciais invalidas.'));
-        }}
-      >
-        <label htmlFor="login">Login</label>
-        <input
-          id="login"
-          value={login}
-          onChange={(e) => setLogin(e.target.value)}
-          style={{ width: '100%' }}
-        />
-        <label htmlFor="password" style={{ display: 'block', marginTop: 8 }}>
-          Senha
-        </label>
-        <input
-          id="password"
-          type="password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          style={{ width: '100%' }}
-        />
-        <button type="submit" style={{ marginTop: 12 }} data-testid="login-submit">
-          Entrar
-        </button>
-        {error && (
-          <p role="alert" style={{ color: 'var(--acme-danger)', fontSize: 13 }}>
-            {error}
+    <main
+      style={{
+        minHeight: '100vh',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: 'var(--acme-gap)',
+        backgroundImage: `linear-gradient(rgba(10,12,20,0.55), rgba(10,12,20,0.75)), url(${loginBackground})`,
+        backgroundSize: 'cover',
+        backgroundPosition: 'center',
+      }}
+    >
+      <div style={{ width: '100%', maxWidth: 380 }}>
+        <h1 style={{ fontSize: 20, textAlign: 'center' }}>ACME Ransomware Arena</h1>
+        {notice && (
+          <p role="status" data-testid="session-ended-notice" style={{ fontSize: 13, textAlign: 'center' }}>
+            {notice}
           </p>
         )}
-      </form>
+        <form
+          className="acme-crt-frame acme-crt-frame--green"
+          onSubmit={(e) => {
+            e.preventDefault();
+            setError(null);
+            apiClient
+              .login(login, password)
+              .then(onLoggedIn)
+              .catch(() => setError('Credenciais invalidas.'));
+          }}
+        >
+          <label htmlFor="login">Login</label>
+          <input
+            id="login"
+            value={login}
+            onChange={(e) => setLogin(e.target.value)}
+            style={{ width: '100%' }}
+          />
+          <label htmlFor="password" style={{ display: 'block', marginTop: 8 }}>
+            Senha
+          </label>
+          <input
+            id="password"
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            style={{ width: '100%' }}
+          />
+          <button type="submit" style={{ marginTop: 12 }} data-testid="login-submit">
+            Entrar
+          </button>
+          {error && (
+            <p role="alert" style={{ color: 'var(--acme-danger)', fontSize: 13 }}>
+              {error}
+            </p>
+          )}
+        </form>
+      </div>
     </main>
   );
 }

@@ -180,9 +180,10 @@ describe('effectForEvent — mapeamento de eventos de dominio', () => {
     expect(effectForEvent('ASSET_ALERT_STARTED')).toBe('ALERT_STARTED');
     expect(effectForEvent('ASSET_ISOLATED')).toBe('ISOLATION_CONFIRMED');
     expect(effectForEvent('ASSET_ENCRYPTED')).toBe('ENCRYPTED');
-    expect(effectForEvent('DIAGNOSIS_RESULT', { status: 'DIAGNOSIS_CORRECT' })).toBe(
+    expect(effectForEvent('DIAGNOSIS_RESULT', { accepted: true, correct: true })).toBe(
       'DIAGNOSIS_CORRECT',
     );
+    expect(effectForEvent('ASSETS_PROTECTED')).toBe('VICTORY');
     expect(effectForEvent('RUN_ENDED', { status: 'WON_PROTECTION' })).toBe('VICTORY');
     expect(effectForEvent('RUN_ENDED', { status: 'LOST_ERP' })).toBe('DEFEAT');
     expect(effectForEvent('RUN_ENDED', { status: 'TIMEOUT' })).toBe('DEFEAT');
@@ -194,9 +195,13 @@ describe('effectForEvent — mapeamento de eventos de dominio', () => {
   });
 
   it('um diagnostico incorreto nao usa o efeito de sucesso', () => {
-    expect(effectForEvent('DIAGNOSIS_RESULT', { status: 'DIAGNOSIS_INCORRECT' })).not.toBe(
-      'DIAGNOSIS_CORRECT',
+    expect(effectForEvent('DIAGNOSIS_RESULT', { accepted: true, correct: false })).toBe(
+      'INVALID_ACTION',
     );
+  });
+
+  it('submissao recusada (cooldown/limite) nao toca som de acerto nem de erro', () => {
+    expect(effectForEvent('DIAGNOSIS_RESULT', { accepted: false, correct: false })).toBeNull();
   });
 
   it('eventos de estado sem significado sonoro nao tocam nada', () => {
