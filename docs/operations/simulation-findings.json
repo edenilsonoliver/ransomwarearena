@@ -1,0 +1,1079 @@
+{
+  "geradoEm": "2026-10-02 18:21:50 UTC",
+  "comando": "npx vitest run --config vitest.sim.config.ts",
+  "execucoes": [
+    {
+      "name": "S1#1",
+      "seeds": {
+        "A": "alfa-1",
+        "B": "beta-1"
+      },
+      "steps": 1610,
+      "gameEndMs": 1179060,
+      "teams": {
+        "A": {
+          "status": "WON_PROTECTION",
+          "score": 1030,
+          "endedAtGameMs": 273679,
+          "lostAssets": 0,
+          "isolatedNow": 2,
+          "domainEvents": 39
+        },
+        "B": {
+          "status": "LOST_ERP",
+          "score": 55,
+          "endedAtGameMs": 1179060,
+          "lostAssets": 10,
+          "isolatedNow": 0,
+          "domainEvents": 154
+        }
+      },
+      "maxConcurrentAlerts": {
+        "A": 1,
+        "B": 3
+      },
+      "matchStatusAtEnd": "FINISHED"
+    },
+    {
+      "name": "S1#2",
+      "seeds": {
+        "A": "alfa-2",
+        "B": "beta-2"
+      },
+      "steps": 1685,
+      "gameEndMs": 1200000,
+      "teams": {
+        "A": {
+          "status": "WON_PROTECTION",
+          "score": 1025,
+          "endedAtGameMs": 270384,
+          "lostAssets": 0,
+          "isolatedNow": 3,
+          "domainEvents": 42
+        },
+        "B": {
+          "status": "TIMEOUT",
+          "score": 45,
+          "endedAtGameMs": 1200000,
+          "lostAssets": 7,
+          "isolatedNow": 2,
+          "domainEvents": 160
+        }
+      },
+      "maxConcurrentAlerts": {
+        "A": 3,
+        "B": 3
+      },
+      "matchStatusAtEnd": "FINISHED"
+    },
+    {
+      "name": "S1#3",
+      "seeds": {
+        "A": "alfa-3",
+        "B": "beta-3"
+      },
+      "steps": 1758,
+      "gameEndMs": 1200000,
+      "teams": {
+        "A": {
+          "status": "WON_PROTECTION",
+          "score": 1040,
+          "endedAtGameMs": 277356,
+          "lostAssets": 0,
+          "isolatedNow": 3,
+          "domainEvents": 42
+        },
+        "B": {
+          "status": "TIMEOUT",
+          "score": 85,
+          "endedAtGameMs": 1200000,
+          "lostAssets": 7,
+          "isolatedNow": 2,
+          "domainEvents": 206
+        }
+      },
+      "maxConcurrentAlerts": {
+        "A": 2,
+        "B": 5
+      },
+      "matchStatusAtEnd": "FINISHED"
+    },
+    {
+      "name": "S2#1",
+      "seeds": {
+        "A": "rapido-a1",
+        "B": "rapido-b1"
+      },
+      "steps": 617,
+      "gameEndMs": 230000,
+      "teams": {
+        "A": {
+          "status": "WON_PROTECTION",
+          "score": 1075,
+          "endedAtGameMs": 230000,
+          "lostAssets": 9,
+          "isolatedNow": 1,
+          "domainEvents": 113
+        },
+        "B": {
+          "status": "LOST_ERP",
+          "score": 20,
+          "endedAtGameMs": 95968,
+          "lostAssets": 10,
+          "isolatedNow": 0,
+          "domainEvents": 35
+        }
+      },
+      "maxConcurrentAlerts": {
+        "A": 6,
+        "B": 3
+      },
+      "matchStatusAtEnd": "FINISHED"
+    },
+    {
+      "name": "S2#2",
+      "seeds": {
+        "A": "rapido-a2",
+        "B": "rapido-b2"
+      },
+      "steps": 797,
+      "gameEndMs": 240894,
+      "teams": {
+        "A": {
+          "status": "WON_PROTECTION",
+          "score": 1080,
+          "endedAtGameMs": 240894,
+          "lostAssets": 5,
+          "isolatedNow": 1,
+          "domainEvents": 177
+        },
+        "B": {
+          "status": "LOST_ERP",
+          "score": 10,
+          "endedAtGameMs": 84000,
+          "lostAssets": 10,
+          "isolatedNow": 0,
+          "domainEvents": 78
+        }
+      },
+      "maxConcurrentAlerts": {
+        "A": 5,
+        "B": 4
+      },
+      "matchStatusAtEnd": "FINISHED"
+    }
+  ],
+  "defeitos": [],
+  "design": [],
+  "harness": [],
+  "sondas": [
+    {
+      "id": "K8",
+      "title": "O snapshot expoe quais ativos estao protegidos (campo `protected`): entrega o paciente zero no instante 0 e confirma cada chute de nome de arquivo",
+      "status": "not-reproduced",
+      "scenario": "S1#1",
+      "detail": "Campo \"protected\" ausente nos 13 ativos do snapshot."
+    },
+    {
+      "id": "K8b",
+      "title": "A listagem de arquivos do host do paciente zero mostra o arquivo marcador",
+      "status": "accepted",
+      "scenario": "S1#1",
+      "detail": "Arquivos visiveis no host do paciente zero: [\"anotacoes.txt\",\"contatos.csv\",\"rafua\",\"relatorio_mensal.xlsx\"]. Mantido por decisao do produto."
+    },
+    {
+      "id": "K9",
+      "title": "Os logs MASS_FILE_RENAME, visiveis desde t=0, revelam a ordem e o horario exatos dos proximos ataques",
+      "status": "not-reproduced",
+      "scenario": "S1#1",
+      "detail": "0 linha(s) MASS_FILE_RENAME visiveis no instante 0; 0 coincidem com a fila de ataques planejada (offset do timestamp = firstAlertMs + posicao*alertIntervalMs)."
+    },
+    {
+      "id": "K3",
+      "title": "Facilitador nao atribuido a partida consegue operar o ciclo de vida (pausar/retomar/cancelar) e ler os detalhes dela",
+      "status": "not-reproduced",
+      "scenario": "S1#1",
+      "detail": "facilitador externo: POST resume -> HTTP 403 (FORBIDDEN); GET /matches/:id -> HTTP 403; monitor -> HTTP 403; scenario-truth -> HTTP 403 (as duas ultimas SAO protegidas por atribuicao)."
+    },
+    {
+      "id": "K7",
+      "title": "Pausa nao gera evento por WebSocket: o HUD segue contando e so descobre a pausa ao reler o snapshot",
+      "status": "not-reproduced",
+      "scenario": "S1#1",
+      "detail": "8/8 sockets de rodadas ativas receberam MATCH_PAUSED (gameTimeMs=167083); quadros novos durante a pausa: [\"MATCH_PAUSED\"]. Sem o evento, CLOCK_SYNC so seria enviado na assinatura."
+    },
+    {
+      "id": "K2b",
+      "title": "Rodada ja encerrada (sessao ainda em andamento) aceita diagnostico e rascunho",
+      "status": "not-reproduced",
+      "scenario": "S1#1",
+      "detail": "Equipe A encerrada; SUBMIT_DIAGNOSIS -> HTTP 200 REJECTED_RUN_ENDED; SAVE_INVESTIGATION_DRAFT -> HTTP 200 REJECTED_RUN_ENDED; placar 1030 -> 1030, eventos 39 -> 39."
+    },
+    {
+      "id": "K1",
+      "title": "A partida nunca vai para FINISHED quando todas as rodadas terminam: o relogio segue correndo e a sessao segue \"RUNNING\"",
+      "status": "not-reproduced",
+      "scenario": "S1#1",
+      "detail": "Com todas as rodadas encerradas, matches.status=FINISHED; o tempo de jogo foi de 1179060 para 1179060 ms em 65 s de parede. TerminalResolver.finishMatchIfAllRunsEnded existe (terminal-resolver.ts:57) mas nao tem chamador em apps/api/src. Efeito pratico: a sessao nunca sai de RUNNING e o scheduler segue fazendo checkpoint do relogio dela a cada segundo para sempre (a liberacao de resultados nao e afetada: ela olha o status das rodadas)."
+    },
+    {
+      "id": "K2",
+      "title": "Depois do fim da rodada ainda e possivel enviar diagnostico (e pontuar +500) usando o gabarito lido no debriefing",
+      "status": "not-reproduced",
+      "scenario": "S1#1",
+      "detail": "Rodada B ja encerrada, 2 de 3 tentativas usadas. SUBMIT_DIAGNOSIS com a resposta do debriefing -> HTTP 409  (accepted=undefined); placar 55 -> 55; eventos publicados depois do fim: 0. SAVE_INVESTIGATION_DRAFT depois do fim -> HTTP 409 . Causa provavel: dispatchDraft/dispatchDiagnosis nao checam o status da run (command-dispatcher.ts:101-106)."
+    },
+    {
+      "id": "K11",
+      "title": "Mais de 3 alertas abertos ao mesmo tempo (ondas de ate 3 somadas aos reataques de hosts cujo isolamento expirou)",
+      "status": "accepted",
+      "scenario": "S1#1",
+      "detail": "Pico de alertas simultaneos: equipe A=1, equipe B=3 (cadencia padrao); uma onda inicial tem no maximo 3."
+    },
+    {
+      "id": "K8",
+      "title": "O snapshot expoe quais ativos estao protegidos (campo `protected`): entrega o paciente zero no instante 0 e confirma cada chute de nome de arquivo",
+      "status": "not-reproduced",
+      "scenario": "S1#2",
+      "detail": "Campo \"protected\" ausente nos 13 ativos do snapshot."
+    },
+    {
+      "id": "K8b",
+      "title": "A listagem de arquivos do host do paciente zero mostra o arquivo marcador",
+      "status": "accepted",
+      "scenario": "S1#2",
+      "detail": "Arquivos visiveis no host do paciente zero: [\"anotacoes.txt\",\"contatos.csv\",\"rafua\",\"relatorio_mensal.xlsx\"]. Mantido por decisao do produto."
+    },
+    {
+      "id": "K9",
+      "title": "Os logs MASS_FILE_RENAME, visiveis desde t=0, revelam a ordem e o horario exatos dos proximos ataques",
+      "status": "not-reproduced",
+      "scenario": "S1#2",
+      "detail": "0 linha(s) MASS_FILE_RENAME visiveis no instante 0; 0 coincidem com a fila de ataques planejada (offset do timestamp = firstAlertMs + posicao*alertIntervalMs)."
+    },
+    {
+      "id": "K3",
+      "title": "Facilitador nao atribuido a partida consegue operar o ciclo de vida (pausar/retomar/cancelar) e ler os detalhes dela",
+      "status": "not-reproduced",
+      "scenario": "S1#2",
+      "detail": "facilitador externo: POST resume -> HTTP 403 (FORBIDDEN); GET /matches/:id -> HTTP 403; monitor -> HTTP 403; scenario-truth -> HTTP 403 (as duas ultimas SAO protegidas por atribuicao)."
+    },
+    {
+      "id": "K7",
+      "title": "Pausa nao gera evento por WebSocket: o HUD segue contando e so descobre a pausa ao reler o snapshot",
+      "status": "not-reproduced",
+      "scenario": "S1#2",
+      "detail": "8/8 sockets de rodadas ativas receberam MATCH_PAUSED (gameTimeMs=150000); quadros novos durante a pausa: [\"MATCH_PAUSED\"]. Sem o evento, CLOCK_SYNC so seria enviado na assinatura."
+    },
+    {
+      "id": "K2b",
+      "title": "Rodada ja encerrada (sessao ainda em andamento) aceita diagnostico e rascunho",
+      "status": "not-reproduced",
+      "scenario": "S1#2",
+      "detail": "Equipe A encerrada; SUBMIT_DIAGNOSIS -> HTTP 200 REJECTED_RUN_ENDED; SAVE_INVESTIGATION_DRAFT -> HTTP 200 REJECTED_RUN_ENDED; placar 1025 -> 1025, eventos 42 -> 42."
+    },
+    {
+      "id": "K1",
+      "title": "A partida nunca vai para FINISHED quando todas as rodadas terminam: o relogio segue correndo e a sessao segue \"RUNNING\"",
+      "status": "not-reproduced",
+      "scenario": "S1#2",
+      "detail": "Com todas as rodadas encerradas, matches.status=FINISHED; o tempo de jogo foi de 1200000 para 1200000 ms em 65 s de parede. TerminalResolver.finishMatchIfAllRunsEnded existe (terminal-resolver.ts:57) mas nao tem chamador em apps/api/src. Efeito pratico: a sessao nunca sai de RUNNING e o scheduler segue fazendo checkpoint do relogio dela a cada segundo para sempre (a liberacao de resultados nao e afetada: ela olha o status das rodadas)."
+    },
+    {
+      "id": "K2",
+      "title": "Depois do fim da rodada ainda e possivel enviar diagnostico (e pontuar +500) usando o gabarito lido no debriefing",
+      "status": "not-reproduced",
+      "scenario": "S1#2",
+      "detail": "Rodada B ja encerrada, 2 de 3 tentativas usadas. SUBMIT_DIAGNOSIS com a resposta do debriefing -> HTTP 409  (accepted=undefined); placar 45 -> 45; eventos publicados depois do fim: 0. SAVE_INVESTIGATION_DRAFT depois do fim -> HTTP 409 . Causa provavel: dispatchDraft/dispatchDiagnosis nao checam o status da run (command-dispatcher.ts:101-106)."
+    },
+    {
+      "id": "K11",
+      "title": "Mais de 3 alertas abertos ao mesmo tempo (ondas de ate 3 somadas aos reataques de hosts cujo isolamento expirou)",
+      "status": "accepted",
+      "scenario": "S1#2",
+      "detail": "Pico de alertas simultaneos: equipe A=3, equipe B=3 (cadencia padrao); uma onda inicial tem no maximo 3."
+    },
+    {
+      "id": "K8",
+      "title": "O snapshot expoe quais ativos estao protegidos (campo `protected`): entrega o paciente zero no instante 0 e confirma cada chute de nome de arquivo",
+      "status": "not-reproduced",
+      "scenario": "S1#3",
+      "detail": "Campo \"protected\" ausente nos 13 ativos do snapshot."
+    },
+    {
+      "id": "K8b",
+      "title": "A listagem de arquivos do host do paciente zero mostra o arquivo marcador",
+      "status": "accepted",
+      "scenario": "S1#3",
+      "detail": "Arquivos visiveis no host do paciente zero: [\"anotacoes.txt\",\"contatos.csv\",\"rafua\",\"relatorio_mensal.xlsx\"]. Mantido por decisao do produto."
+    },
+    {
+      "id": "K9",
+      "title": "Os logs MASS_FILE_RENAME, visiveis desde t=0, revelam a ordem e o horario exatos dos proximos ataques",
+      "status": "not-reproduced",
+      "scenario": "S1#3",
+      "detail": "0 linha(s) MASS_FILE_RENAME visiveis no instante 0; 0 coincidem com a fila de ataques planejada (offset do timestamp = firstAlertMs + posicao*alertIntervalMs)."
+    },
+    {
+      "id": "K3",
+      "title": "Facilitador nao atribuido a partida consegue operar o ciclo de vida (pausar/retomar/cancelar) e ler os detalhes dela",
+      "status": "not-reproduced",
+      "scenario": "S1#3",
+      "detail": "facilitador externo: POST resume -> HTTP 403 (FORBIDDEN); GET /matches/:id -> HTTP 403; monitor -> HTTP 403; scenario-truth -> HTTP 403 (as duas ultimas SAO protegidas por atribuicao)."
+    },
+    {
+      "id": "K7",
+      "title": "Pausa nao gera evento por WebSocket: o HUD segue contando e so descobre a pausa ao reler o snapshot",
+      "status": "not-reproduced",
+      "scenario": "S1#3",
+      "detail": "8/8 sockets de rodadas ativas receberam MATCH_PAUSED (gameTimeMs=168185); quadros novos durante a pausa: [\"MATCH_PAUSED\"]. Sem o evento, CLOCK_SYNC so seria enviado na assinatura."
+    },
+    {
+      "id": "K2b",
+      "title": "Rodada ja encerrada (sessao ainda em andamento) aceita diagnostico e rascunho",
+      "status": "not-reproduced",
+      "scenario": "S1#3",
+      "detail": "Equipe A encerrada; SUBMIT_DIAGNOSIS -> HTTP 200 REJECTED_RUN_ENDED; SAVE_INVESTIGATION_DRAFT -> HTTP 200 REJECTED_RUN_ENDED; placar 1040 -> 1040, eventos 42 -> 42."
+    },
+    {
+      "id": "K1",
+      "title": "A partida nunca vai para FINISHED quando todas as rodadas terminam: o relogio segue correndo e a sessao segue \"RUNNING\"",
+      "status": "not-reproduced",
+      "scenario": "S1#3",
+      "detail": "Com todas as rodadas encerradas, matches.status=FINISHED; o tempo de jogo foi de 1200000 para 1200000 ms em 65 s de parede. TerminalResolver.finishMatchIfAllRunsEnded existe (terminal-resolver.ts:57) mas nao tem chamador em apps/api/src. Efeito pratico: a sessao nunca sai de RUNNING e o scheduler segue fazendo checkpoint do relogio dela a cada segundo para sempre (a liberacao de resultados nao e afetada: ela olha o status das rodadas)."
+    },
+    {
+      "id": "K2",
+      "title": "Depois do fim da rodada ainda e possivel enviar diagnostico (e pontuar +500) usando o gabarito lido no debriefing",
+      "status": "not-reproduced",
+      "scenario": "S1#3",
+      "detail": "Rodada B ja encerrada, 2 de 3 tentativas usadas. SUBMIT_DIAGNOSIS com a resposta do debriefing -> HTTP 409  (accepted=undefined); placar 85 -> 85; eventos publicados depois do fim: 0. SAVE_INVESTIGATION_DRAFT depois do fim -> HTTP 409 . Causa provavel: dispatchDraft/dispatchDiagnosis nao checam o status da run (command-dispatcher.ts:101-106)."
+    },
+    {
+      "id": "K11",
+      "title": "Mais de 3 alertas abertos ao mesmo tempo (ondas de ate 3 somadas aos reataques de hosts cujo isolamento expirou)",
+      "status": "accepted",
+      "scenario": "S1#3",
+      "detail": "Pico de alertas simultaneos: equipe A=2, equipe B=5 (cadencia padrao); uma onda inicial tem no maximo 3."
+    },
+    {
+      "id": "K8",
+      "title": "O snapshot expoe quais ativos estao protegidos (campo `protected`): entrega o paciente zero no instante 0 e confirma cada chute de nome de arquivo",
+      "status": "not-reproduced",
+      "scenario": "S2#1",
+      "detail": "Campo \"protected\" ausente nos 13 ativos do snapshot."
+    },
+    {
+      "id": "K8b",
+      "title": "A listagem de arquivos do host do paciente zero mostra o arquivo marcador",
+      "status": "accepted",
+      "scenario": "S2#1",
+      "detail": "Arquivos visiveis no host do paciente zero: [\"anotacoes.txt\",\"contatos.csv\",\"rafua\",\"relatorio_mensal.xlsx\"]. Mantido por decisao do produto."
+    },
+    {
+      "id": "K9",
+      "title": "Os logs MASS_FILE_RENAME, visiveis desde t=0, revelam a ordem e o horario exatos dos proximos ataques",
+      "status": "not-reproduced",
+      "scenario": "S2#1",
+      "detail": "0 linha(s) MASS_FILE_RENAME visiveis no instante 0; 0 coincidem com a fila de ataques planejada (offset do timestamp = firstAlertMs + posicao*alertIntervalMs)."
+    },
+    {
+      "id": "K2b",
+      "title": "Rodada ja encerrada (sessao ainda em andamento) aceita diagnostico e rascunho",
+      "status": "not-reproduced",
+      "scenario": "S2#1",
+      "detail": "Equipe B encerrada; SUBMIT_DIAGNOSIS -> HTTP 200 REJECTED_RUN_ENDED; SAVE_INVESTIGATION_DRAFT -> HTTP 200 REJECTED_RUN_ENDED; placar 20 -> 20, eventos 35 -> 35."
+    },
+    {
+      "id": "K3",
+      "title": "Facilitador nao atribuido a partida consegue operar o ciclo de vida (pausar/retomar/cancelar) e ler os detalhes dela",
+      "status": "not-reproduced",
+      "scenario": "S2#1",
+      "detail": "facilitador externo: POST resume -> HTTP 403 (FORBIDDEN); GET /matches/:id -> HTTP 403; monitor -> HTTP 403; scenario-truth -> HTTP 403 (as duas ultimas SAO protegidas por atribuicao)."
+    },
+    {
+      "id": "K7",
+      "title": "Pausa nao gera evento por WebSocket: o HUD segue contando e so descobre a pausa ao reler o snapshot",
+      "status": "not-reproduced",
+      "scenario": "S2#1",
+      "detail": "4/4 sockets de rodadas ativas receberam MATCH_PAUSED (gameTimeMs=171345); quadros novos durante a pausa: [\"MATCH_PAUSED\"]. Sem o evento, CLOCK_SYNC so seria enviado na assinatura."
+    },
+    {
+      "id": "K1",
+      "title": "A partida nunca vai para FINISHED quando todas as rodadas terminam: o relogio segue correndo e a sessao segue \"RUNNING\"",
+      "status": "not-reproduced",
+      "scenario": "S2#1",
+      "detail": "Com todas as rodadas encerradas, matches.status=FINISHED; o tempo de jogo foi de 230000 para 230000 ms em 65 s de parede. TerminalResolver.finishMatchIfAllRunsEnded existe (terminal-resolver.ts:57) mas nao tem chamador em apps/api/src. Efeito pratico: a sessao nunca sai de RUNNING e o scheduler segue fazendo checkpoint do relogio dela a cada segundo para sempre (a liberacao de resultados nao e afetada: ela olha o status das rodadas)."
+    },
+    {
+      "id": "K2",
+      "title": "Depois do fim da rodada ainda e possivel enviar diagnostico (e pontuar +500) usando o gabarito lido no debriefing",
+      "status": "not-reproduced",
+      "scenario": "S2#1",
+      "detail": "Rodada B ja encerrada, 0 de 3 tentativas usadas. SUBMIT_DIAGNOSIS com a resposta do debriefing -> HTTP 409  (accepted=undefined); placar 20 -> 20; eventos publicados depois do fim: 0. SAVE_INVESTIGATION_DRAFT depois do fim -> HTTP 409 . Causa provavel: dispatchDraft/dispatchDiagnosis nao checam o status da run (command-dispatcher.ts:101-106)."
+    },
+    {
+      "id": "K11",
+      "title": "Mais de 3 alertas abertos ao mesmo tempo (ondas de ate 3 somadas aos reataques de hosts cujo isolamento expirou)",
+      "status": "accepted",
+      "scenario": "S2#1",
+      "detail": "Pico de alertas simultaneos: equipe A=6, equipe B=3 (cadencia acelerada); uma onda inicial tem no maximo 3."
+    },
+    {
+      "id": "K8",
+      "title": "O snapshot expoe quais ativos estao protegidos (campo `protected`): entrega o paciente zero no instante 0 e confirma cada chute de nome de arquivo",
+      "status": "not-reproduced",
+      "scenario": "S2#2",
+      "detail": "Campo \"protected\" ausente nos 13 ativos do snapshot."
+    },
+    {
+      "id": "K8b",
+      "title": "A listagem de arquivos do host do paciente zero mostra o arquivo marcador",
+      "status": "accepted",
+      "scenario": "S2#2",
+      "detail": "Arquivos visiveis no host do paciente zero: [\"anotacoes.txt\",\"contatos.csv\",\"rafua\",\"relatorio_mensal.xlsx\"]. Mantido por decisao do produto."
+    },
+    {
+      "id": "K9",
+      "title": "Os logs MASS_FILE_RENAME, visiveis desde t=0, revelam a ordem e o horario exatos dos proximos ataques",
+      "status": "not-reproduced",
+      "scenario": "S2#2",
+      "detail": "0 linha(s) MASS_FILE_RENAME visiveis no instante 0; 0 coincidem com a fila de ataques planejada (offset do timestamp = firstAlertMs + posicao*alertIntervalMs)."
+    },
+    {
+      "id": "K2b",
+      "title": "Rodada ja encerrada (sessao ainda em andamento) aceita diagnostico e rascunho",
+      "status": "not-reproduced",
+      "scenario": "S2#2",
+      "detail": "Equipe B encerrada; SUBMIT_DIAGNOSIS -> HTTP 200 REJECTED_RUN_ENDED; SAVE_INVESTIGATION_DRAFT -> HTTP 200 REJECTED_RUN_ENDED; placar 10 -> 10, eventos 78 -> 78."
+    },
+    {
+      "id": "K3",
+      "title": "Facilitador nao atribuido a partida consegue operar o ciclo de vida (pausar/retomar/cancelar) e ler os detalhes dela",
+      "status": "not-reproduced",
+      "scenario": "S2#2",
+      "detail": "facilitador externo: POST resume -> HTTP 403 (FORBIDDEN); GET /matches/:id -> HTTP 403; monitor -> HTTP 403; scenario-truth -> HTTP 403 (as duas ultimas SAO protegidas por atribuicao)."
+    },
+    {
+      "id": "K7",
+      "title": "Pausa nao gera evento por WebSocket: o HUD segue contando e so descobre a pausa ao reler o snapshot",
+      "status": "not-reproduced",
+      "scenario": "S2#2",
+      "detail": "4/4 sockets de rodadas ativas receberam MATCH_PAUSED (gameTimeMs=150000); quadros novos durante a pausa: [\"MATCH_PAUSED\"]. Sem o evento, CLOCK_SYNC so seria enviado na assinatura."
+    },
+    {
+      "id": "K1",
+      "title": "A partida nunca vai para FINISHED quando todas as rodadas terminam: o relogio segue correndo e a sessao segue \"RUNNING\"",
+      "status": "not-reproduced",
+      "scenario": "S2#2",
+      "detail": "Com todas as rodadas encerradas, matches.status=FINISHED; o tempo de jogo foi de 240894 para 240894 ms em 65 s de parede. TerminalResolver.finishMatchIfAllRunsEnded existe (terminal-resolver.ts:57) mas nao tem chamador em apps/api/src. Efeito pratico: a sessao nunca sai de RUNNING e o scheduler segue fazendo checkpoint do relogio dela a cada segundo para sempre (a liberacao de resultados nao e afetada: ela olha o status das rodadas)."
+    },
+    {
+      "id": "K2",
+      "title": "Depois do fim da rodada ainda e possivel enviar diagnostico (e pontuar +500) usando o gabarito lido no debriefing",
+      "status": "not-reproduced",
+      "scenario": "S2#2",
+      "detail": "Rodada B ja encerrada, 0 de 3 tentativas usadas. SUBMIT_DIAGNOSIS com a resposta do debriefing -> HTTP 409  (accepted=undefined); placar 10 -> 10; eventos publicados depois do fim: 0. SAVE_INVESTIGATION_DRAFT depois do fim -> HTTP 409 . Causa provavel: dispatchDraft/dispatchDiagnosis nao checam o status da run (command-dispatcher.ts:101-106)."
+    },
+    {
+      "id": "K11",
+      "title": "Mais de 3 alertas abertos ao mesmo tempo (ondas de ate 3 somadas aos reataques de hosts cujo isolamento expirou)",
+      "status": "accepted",
+      "scenario": "S2#2",
+      "detail": "Pico de alertas simultaneos: equipe A=5, equipe B=4 (cadencia acelerada); uma onda inicial tem no maximo 3."
+    },
+    {
+      "id": "K10a",
+      "title": "WebSocket aberto continua recebendo eventos depois que a sessao foi revogada (segundo login do mesmo usuario)",
+      "status": "not-reproduced",
+      "scenario": "S3-seguranca",
+      "detail": "O segundo login (HTTP 200) invalidou o cookie antigo (GET snapshot -> HTTP 401), mas o socket antigo parou de receber eventos (0 novos)."
+    },
+    {
+      "id": "K10b",
+      "title": "Usuario desativado pelo administrador continua recebendo eventos pelo WebSocket ja aberto",
+      "status": "not-reproduced",
+      "scenario": "S3-seguranca",
+      "detail": "PATCH active=false -> HTTP 200; HTTP do jogador -> 401; novos eventos no socket: 0."
+    },
+    {
+      "id": "K10c",
+      "title": "Qualquer pessoa pode bloquear o login de outra conta por 5 minutos errando a senha dela (bloqueio direcionado)",
+      "status": "accepted",
+      "scenario": "S3-seguranca",
+      "detail": "6 tentativas erradas por outra pessoa -> HTTP 401,401,401,401,401,429; a vitima com a senha CORRETA -> HTTP 429; apos 5 min -> HTTP 200. Em sala de aula, um aluno poderia bloquear o login de um colega no meio da partida."
+    },
+    {
+      "id": "K5",
+      "title": "Um usuario pode ser escalado em duas equipes ao mesmo tempo",
+      "status": "not-reproduced",
+      "scenario": "S3-seguranca",
+      "detail": "POST /admin/teams (Equipe D incluindo quem ja esta na Equipe C) -> HTTP 409 USER_ALREADY_IN_TEAM. Esperado: 409 USER_ALREADY_IN_TEAM e a Equipe D nao ser criada."
+    },
+    {
+      "id": "K4",
+      "title": "Jogador de uma partida le placar e dados de OUTRA partida e confirma prontidao nela (ou numa partida inexistente)",
+      "status": "not-reproduced",
+      "scenario": "S3-seguranca",
+      "detail": "jogador da partida 1 -> GET /matches/<partida 2>: HTTP 404; leaderboard: HTTP 404; POST ready (nao e membro): HTTP 404; POST ready em partida inexistente: HTTP 404."
+    },
+    {
+      "id": "K3c",
+      "title": "Facilitador que nao e da partida consegue CANCELA-LA",
+      "status": "not-reproduced",
+      "scenario": "S3-seguranca",
+      "detail": "POST cancel pelo facilitador externo -> HTTP 403; status final da partida 2: RUNNING."
+    },
+    {
+      "id": "P-REV",
+      "title": "Comando com a revisao exibida pelo snapshot e recusado como \"stale\" depois de um ataque suprimido",
+      "status": "not-reproduced",
+      "scenario": "S4-persistencia",
+      "detail": "protecao=FILE_CREATED; revisao no banco/snapshot=2, revisao que o motor usa=2; CREATE_FILE com expectedAssetRevision=2 -> FILE_CREATED. Causa: advanceRun nao persiste quando so ha mudanca de revisao/status (command-dispatcher.ts:313). Efeito: o primeiro comando da UI (que envia expectedAssetRevision) num host protegido antes do ataque e recusado com \"O estado deste host mudou\"; o segundo funciona."
+    },
+    {
+      "id": "K12",
+      "title": "A duracao sorteada da contencao nao e reproduzivel pela seed da rodada (depende do UUID aleatorio do ativo)",
+      "status": "not-reproduced",
+      "scenario": "S4-persistencia",
+      "detail": "Mesma seed, mesmo ativo logico, ids diferentes: TTL 62489 ms vs 62489 ms. rollContainmentTtl (engine.ts) deriva a semente de `${scenarioSeed}:containment-ttl:${assetId}:${ciclo}`; usar inventoryCode no lugar de assetId tornaria a partida reproduzivel para QA/depuracao."
+    }
+  ],
+  "regras": [
+    {
+      "codigo": "CANCEL_BY_OWNER_WORKS",
+      "avaliacoes": 1
+    },
+    {
+      "codigo": "CHAOS_BURST_ONLY_ONE_WINS",
+      "avaliacoes": 7
+    },
+    {
+      "codigo": "CHAOS_BURST_SCORED_ONCE",
+      "avaliacoes": 7
+    },
+    {
+      "codigo": "CHAOS_CSRF_REQUIRED",
+      "avaliacoes": 13
+    },
+    {
+      "codigo": "CHAOS_CSRF_WRONG_TOKEN",
+      "avaliacoes": 13
+    },
+    {
+      "codigo": "CHAOS_DRAFT_TOO_LARGE",
+      "avaliacoes": 24
+    },
+    {
+      "codigo": "CHAOS_EMPTY_NAME_400",
+      "avaliacoes": 33
+    },
+    {
+      "codigo": "CHAOS_ENCRYPTED_FILES_BLOCKED",
+      "avaliacoes": 23
+    },
+    {
+      "codigo": "CHAOS_EVIDENCE_LIMIT_400",
+      "avaliacoes": 24
+    },
+    {
+      "codigo": "CHAOS_FILE_LIMIT_ENFORCED",
+      "avaliacoes": 4
+    },
+    {
+      "codigo": "CHAOS_FOREIGN_ASSET_REJECTED",
+      "avaliacoes": 81
+    },
+    {
+      "codigo": "CHAOS_FOREIGN_ASSET_UNTOUCHED",
+      "avaliacoes": 27
+    },
+    {
+      "codigo": "CHAOS_FOREIGN_RUN_READ_404",
+      "avaliacoes": 185
+    },
+    {
+      "codigo": "CHAOS_FOREIGN_RUN_WRITE_404",
+      "avaliacoes": 37
+    },
+    {
+      "codigo": "CHAOS_HUGE_JUSTIFICATION_400",
+      "avaliacoes": 24
+    },
+    {
+      "codigo": "CHAOS_IDEMPOTENT_CONFLICT_409",
+      "avaliacoes": 37
+    },
+    {
+      "codigo": "CHAOS_IDEMPOTENT_NO_NEW_EFFECT",
+      "avaliacoes": 47
+    },
+    {
+      "codigo": "CHAOS_IDEMPOTENT_SAME_RECEIPT",
+      "avaliacoes": 47
+    },
+    {
+      "codigo": "CHAOS_INVALID_NAME_REJECTED",
+      "avaliacoes": 363
+    },
+    {
+      "codigo": "CHAOS_MALFORMED_BODY_4XX",
+      "avaliacoes": 155
+    },
+    {
+      "codigo": "CHAOS_NO_SESSION_REJECTED",
+      "avaliacoes": 13
+    },
+    {
+      "codigo": "CHAOS_PAUSED_COMMAND_409",
+      "avaliacoes": 16
+    },
+    {
+      "codigo": "CHAOS_PAUSED_SNAPSHOT_READABLE",
+      "avaliacoes": 16
+    },
+    {
+      "codigo": "CHAOS_PLAYER_FORBIDDEN_ADMIN",
+      "avaliacoes": 60
+    },
+    {
+      "codigo": "CHAOS_REJECTED_AUTH_NO_EFFECT",
+      "avaliacoes": 13
+    },
+    {
+      "codigo": "CHAOS_STALE_REVISION_NO_EFFECT",
+      "avaliacoes": 43
+    },
+    {
+      "codigo": "CHAOS_WS_BAD_JSON_ERROR",
+      "avaliacoes": 16
+    },
+    {
+      "codigo": "CHAOS_WS_FOREIGN_SUBSCRIBE_DENIED",
+      "avaliacoes": 16
+    },
+    {
+      "codigo": "FINISHED_CLOCK_FROZEN",
+      "avaliacoes": 5
+    },
+    {
+      "codigo": "GATE_DEBRIEFING_OWN_TRUTH_ONLY",
+      "avaliacoes": 10
+    },
+    {
+      "codigo": "GATE_RESULTS",
+      "avaliacoes": 104
+    },
+    {
+      "codigo": "INV_ALERT_DEADLINE_WINDOW",
+      "avaliacoes": 225
+    },
+    {
+      "codigo": "INV_ALERT_HAS_ENCRYPT_DEADLINE",
+      "avaliacoes": 3259
+    },
+    {
+      "codigo": "INV_ALERT_TARGETABLE",
+      "avaliacoes": 225
+    },
+    {
+      "codigo": "INV_ASSET_DEADLINE_ONLY_IN_ALERT",
+      "avaliacoes": 168402
+    },
+    {
+      "codigo": "INV_ASSET_REVISION_MONOTONIC",
+      "avaliacoes": 168402
+    },
+    {
+      "codigo": "INV_ASSET_STATE_PERSISTED",
+      "avaliacoes": 7880
+    },
+    {
+      "codigo": "INV_CONTAINED_HAS_EXPIRY_OR_MARKER",
+      "avaliacoes": 17311
+    },
+    {
+      "codigo": "INV_CONTAINED_IS_NORMAL",
+      "avaliacoes": 27522
+    },
+    {
+      "codigo": "INV_CONTAINMENT_TTL_IN_RANGE",
+      "avaliacoes": 150
+    },
+    {
+      "codigo": "INV_DIAGNOSIS_COOLDOWN",
+      "avaliacoes": 7621
+    },
+    {
+      "codigo": "INV_DIAGNOSIS_MAX_ATTEMPTS",
+      "avaliacoes": 12954
+    },
+    {
+      "codigo": "INV_ENCRYPT_EXACTLY_AT_DEADLINE",
+      "avaliacoes": 58
+    },
+    {
+      "codigo": "INV_ENCRYPTION_LOG_AT_EVENT",
+      "avaliacoes": 36048
+    },
+    {
+      "codigo": "INV_ENCRYPTION_LOG_COUNT",
+      "avaliacoes": 12954
+    },
+    {
+      "codigo": "INV_ENDED_HAS_TIMESTAMP",
+      "avaliacoes": 4592
+    },
+    {
+      "codigo": "INV_ENDED_NO_PENDING",
+      "avaliacoes": 4592
+    },
+    {
+      "codigo": "INV_ERP_ALERT_ONLY_AFTER_ALL_PCS_LOST",
+      "avaliacoes": 11
+    },
+    {
+      "codigo": "INV_EVENT_TIME_NONDECREASING",
+      "avaliacoes": 1046
+    },
+    {
+      "codigo": "INV_FILE_LIMIT",
+      "avaliacoes": 168402
+    },
+    {
+      "codigo": "INV_FIREWALL_RULE_MATCHES_ISOLATION",
+      "avaliacoes": 168402
+    },
+    {
+      "codigo": "INV_ISOLATE_BEFORE_DEADLINE",
+      "avaliacoes": 164
+    },
+    {
+      "codigo": "INV_ISOLATE_POINTS",
+      "avaliacoes": 164
+    },
+    {
+      "codigo": "INV_LEAK_HTTP",
+      "avaliacoes": 3015
+    },
+    {
+      "codigo": "INV_LEAK_WS",
+      "avaliacoes": 4534
+    },
+    {
+      "codigo": "INV_MARKED_HOST_KEEPS_CONFIG",
+      "avaliacoes": 51732
+    },
+    {
+      "codigo": "INV_MARKED_HOST_NEVER_ATTACKED",
+      "avaliacoes": 51732
+    },
+    {
+      "codigo": "INV_NO_EVENT_AFTER_RUN_ENDED",
+      "avaliacoes": 1046
+    },
+    {
+      "codigo": "INV_NOTHING_OVERDUE_AFTER_TICK",
+      "avaliacoes": 7880
+    },
+    {
+      "codigo": "INV_PHASE_ALERT_FROM_NORMAL",
+      "avaliacoes": 225
+    },
+    {
+      "codigo": "INV_PHASE_ENCRYPT_FROM_ALERT",
+      "avaliacoes": 58
+    },
+    {
+      "codigo": "INV_PHASE_ISOLATE_FROM_ALERT",
+      "avaliacoes": 164
+    },
+    {
+      "codigo": "INV_PHASE_REMOVE_FROM_CONTAINED",
+      "avaliacoes": 150
+    },
+    {
+      "codigo": "INV_REMOVED_METHOD_MATCHES",
+      "avaliacoes": 150
+    },
+    {
+      "codigo": "INV_RUN_ENDED_EVENT_MATCHES",
+      "avaliacoes": 4592
+    },
+    {
+      "codigo": "INV_RUN_ENDED_ONCE",
+      "avaliacoes": 10
+    },
+    {
+      "codigo": "INV_SCHEDULED_STATUS_PERSISTED",
+      "avaliacoes": 7880
+    },
+    {
+      "codigo": "INV_SCHEDULER_NO_EXCEPTION",
+      "avaliacoes": 6477
+    },
+    {
+      "codigo": "INV_SCORE_CONTAINMENT_ONCE",
+      "avaliacoes": 12954
+    },
+    {
+      "codigo": "INV_SCORE_DIAGNOSIS_CORRECT_ONCE",
+      "avaliacoes": 12954
+    },
+    {
+      "codigo": "INV_SCORE_EVENT_RUNNING_TOTAL",
+      "avaliacoes": 64
+    },
+    {
+      "codigo": "INV_SCORE_NONDECREASING",
+      "avaliacoes": 12954
+    },
+    {
+      "codigo": "INV_SCORE_PROTECTION_WIN_ONCE",
+      "avaliacoes": 12954
+    },
+    {
+      "codigo": "INV_SCORE_SUM",
+      "avaliacoes": 12954
+    },
+    {
+      "codigo": "INV_SEQ_GAPLESS",
+      "avaliacoes": 1046
+    },
+    {
+      "codigo": "INV_SEQ_LAST_MATCHES",
+      "avaliacoes": 12954
+    },
+    {
+      "codigo": "INV_TERMINAL_LOST_ERP_REASON",
+      "avaliacoes": 775
+    },
+    {
+      "codigo": "INV_TERMINAL_TIMEOUT_AT_DURATION",
+      "avaliacoes": 18
+    },
+    {
+      "codigo": "INV_TERMINAL_WIN_HAS_SCORES",
+      "avaliacoes": 3799
+    },
+    {
+      "codigo": "INV_TERMINAL_WIN_REQUIREMENTS",
+      "avaliacoes": 3799
+    },
+    {
+      "codigo": "INV_TIME_FROZEN_WHEN_PAUSED",
+      "avaliacoes": 375
+    },
+    {
+      "codigo": "INV_TIME_MONOTONIC",
+      "avaliacoes": 6477
+    },
+    {
+      "codigo": "INV_UNTARGETABLE_UNTOUCHED",
+      "avaliacoes": 38862
+    },
+    {
+      "codigo": "INV_WS_PARITY_COMPLETE",
+      "avaliacoes": 40
+    },
+    {
+      "codigo": "INV_WS_PAYLOAD_EQUALS_DB",
+      "avaliacoes": 40
+    },
+    {
+      "codigo": "INV_WS_TEAM_ISOLATION",
+      "avaliacoes": 4534
+    },
+    {
+      "codigo": "LIFECYCLE_DOUBLE_PAUSE_409",
+      "avaliacoes": 5
+    },
+    {
+      "codigo": "LIFECYCLE_PAUSE_OK",
+      "avaliacoes": 5
+    },
+    {
+      "codigo": "LIFECYCLE_RESUME_OK",
+      "avaliacoes": 5
+    },
+    {
+      "codigo": "ORACLE_COMMAND_RESULT",
+      "avaliacoes": 963
+    },
+    {
+      "codigo": "PAUSE_EVENT_DELIVERED",
+      "avaliacoes": 32
+    },
+    {
+      "codigo": "PAUSE_FREEZES_GAME_TIME",
+      "avaliacoes": 5
+    },
+    {
+      "codigo": "PAUSE_PRESERVES_DEADLINE",
+      "avaliacoes": 5
+    },
+    {
+      "codigo": "RESTART_ASSETS_PRESERVED",
+      "avaliacoes": 5
+    },
+    {
+      "codigo": "RESTART_DOWNTIME_NOT_COUNTED",
+      "avaliacoes": 5
+    },
+    {
+      "codigo": "RESTART_GAME_TIME_PRESERVED",
+      "avaliacoes": 5
+    },
+    {
+      "codigo": "RESTART_MATCH_PAUSED",
+      "avaliacoes": 5
+    },
+    {
+      "codigo": "RESTART_PENDING_PRESERVED",
+      "avaliacoes": 5
+    },
+    {
+      "codigo": "RESTART_RESUME_OK",
+      "avaliacoes": 5
+    },
+    {
+      "codigo": "RESTART_SCORES_PRESERVED",
+      "avaliacoes": 5
+    },
+    {
+      "codigo": "RESTART_SESSION_SURVIVES",
+      "avaliacoes": 40
+    },
+    {
+      "codigo": "RESUME_EVENT_DELIVERED",
+      "avaliacoes": 32
+    },
+    {
+      "codigo": "SECOND_MATCH_STARTS",
+      "avaliacoes": 1
+    },
+    {
+      "codigo": "SIEM_LOGS_OK",
+      "avaliacoes": 55
+    },
+    {
+      "codigo": "WAVE_PLAN_VALID",
+      "avaliacoes": 10
+    },
+    {
+      "codigo": "WS_STALE_CURSOR_RESNAPSHOT",
+      "avaliacoes": 5
+    }
+  ],
+  "estatisticas": {
+    "alertas simultaneos (S1#1)": {
+      "equipe A": 1,
+      "equipe B": 3
+    },
+    "ondas sorteadas (S1#1)": {
+      "equipe A: 1-1-1-2-3-1": 1,
+      "equipe B: 1-1-2-3-2": 1
+    },
+    "caos": {
+      "corpo malformado / vazio": 31,
+      "conter host saudavel": 41,
+      "comando duplicado (mesmo conteudo)": 47,
+      "rotas de admin como jogador": 5,
+      "payloads grandes": 24,
+      "comandId reutilizado com outro conteudo": 37,
+      "limite de 50 arquivos": 4,
+      "consoles de TI como alvo": 21,
+      "nomes de arquivo invalidos": 33,
+      "sem CSRF / sem cookie": 13,
+      "host criptografado como alvo": 26,
+      "run de outra equipe (leitura/escrita)": 37,
+      "quadros WebSocket invalidos": 16,
+      "rajada simultanea no mesmo alerta": 53,
+      "revisao desatualizada": 47,
+      "ativo de outra equipe (comando)": 27
+    },
+    "comandos": {
+      "DISABLE_NIC -> REJECTED_OUT_OF_WINDOW": 58,
+      "FIREWALL_BLOCK -> REJECTED_OUT_OF_WINDOW": 46,
+      "SUBMIT_DIAGNOSIS -> HTTP 400": 48,
+      "SAVE_INVESTIGATION_DRAFT -> HTTP 400": 24,
+      "FIREWALL_BLOCK -> CONTAINED": 102,
+      "CREATE_FILE -> FILE_CREATED": 231,
+      "CREATE_FILE -> REJECTED_FILE_LIMIT": 4,
+      "SAVE_INVESTIGATION_DRAFT -> DRAFT_SAVED": 5,
+      "FIREWALL_BLOCK -> REJECTED_NOT_TARGETABLE": 42,
+      "DISABLE_NIC -> REJECTED_NOT_TARGETABLE": 42,
+      "CREATE_FILE -> REJECTED_NOT_TARGETABLE": 42,
+      "CREATE_FILE -> REJECTED_INVALID_NAME": 378,
+      "CREATE_FILE -> HTTP 400": 33,
+      "DISABLE_NIC -> HTTP 409": 37,
+      "FIREWALL_BLOCK -> HTTP 409": 50,
+      "CREATE_FILE -> HTTP 409": 21,
+      "SUBMIT_DIAGNOSIS -> HTTP 409": 3,
+      "DISABLE_NIC -> CONTAINED": 55,
+      "SUBMIT_DIAGNOSIS -> DIAGNOSIS_INCORRECT": 11,
+      "CREATE_FILE -> REJECTED_STALE_REVISION": 43,
+      "SUBMIT_DIAGNOSIS -> REJECTED_COOLDOWN": 12,
+      "CREATE_FILE -> REJECTED_WRONG_TEAM": 27,
+      "DISABLE_NIC -> REJECTED_WRONG_TEAM": 27,
+      "FIREWALL_BLOCK -> REJECTED_WRONG_TEAM": 27,
+      "SUBMIT_DIAGNOSIS -> DIAGNOSIS_CORRECT": 5,
+      "DISABLE_NIC -> REJECTED_ENCRYPTED": 30,
+      "CREATE_FILE -> REJECTED_ENCRYPTED": 23,
+      "FIREWALL_BLOCK -> REJECTED_ENCRYPTED": 2,
+      "FIREWALL_BLOCK -> REJECTED_TARGET_IP_MISMATCH": 8
+    },
+    "bots": {
+      "A2: alvo ja resolvido, nao agiu": 70,
+      "B2: alvo ja resolvido, nao agiu": 70,
+      "B1: alvo ja resolvido, nao agiu": 74,
+      "A1: alvo ja resolvido, nao agiu": 32
+    },
+    "investigacao": {
+      "vetor deduzido": 5
+    },
+    "diagnostico": {
+      "primeiro palpite: 409": 3,
+      "impaciente: DIAGNOSIS_INCORRECT": 3,
+      "correto: REJECTED_COOLDOWN": 4,
+      "correto: DIAGNOSIS_CORRECT": 5,
+      "palpite 1: DIAGNOSIS_INCORRECT": 3,
+      "apressado: REJECTED_COOLDOWN": 6,
+      "palpite 2: DIAGNOSIS_INCORRECT": 3,
+      "primeiro palpite: DIAGNOSIS_INCORRECT": 2,
+      "impaciente: REJECTED_COOLDOWN": 2
+    },
+    "alertas simultaneos (S1#2)": {
+      "equipe A": 3,
+      "equipe B": 3
+    },
+    "ondas sorteadas (S1#2)": {
+      "equipe A: 3-3-1-2": 1,
+      "equipe B: 2-1-2-1-3": 1
+    },
+    "alertas simultaneos (S1#3)": {
+      "equipe A": 2,
+      "equipe B": 5
+    },
+    "ondas sorteadas (S1#3)": {
+      "equipe A: 2-2-1-3-1": 1,
+      "equipe B: 1-2-2-3-1": 1
+    },
+    "alertas simultaneos (S2#1)": {
+      "equipe A": 6,
+      "equipe B": 3
+    },
+    "ondas sorteadas (S2#1)": {
+      "equipe A: 2-3-2-2": 1,
+      "equipe B: 3-3-2-1": 1
+    },
+    "alertas simultaneos (S2#2)": {
+      "equipe A": 5,
+      "equipe B": 4
+    },
+    "ondas sorteadas (S2#2)": {
+      "equipe A: 3-1-1-1-2-1": 1,
+      "equipe B: 2-3-3-1": 1
+    }
+  }
+}
