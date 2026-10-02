@@ -39,7 +39,7 @@ para o ambiente de deploy, como o `Dockerfile` já faz).
   a transição ser refletida em todos os clientes. Os valores medidos (19.6 ms
   e 18.6 ms de p95, respectivamente) estão bem abaixo — mesmo sob as 60
   conexões simultâneas da meta de capacidade, o caminho crítico de jogo
-  (contenção de alerta dentro da janela de 15 segundos) tem folga ampla.
+  (contenção de alerta dentro da janela de 10 segundos) tem folga ampla.
 - **Login é o ponto mais lento, e isso é esperado por design.** Hash de senha
   (scrypt/Argon2id) é deliberadamente custoso em CPU — essa é a propriedade de
   segurança que torna ataques de força bruta caros (OWASP Password Storage

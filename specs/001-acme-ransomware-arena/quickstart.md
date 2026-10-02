@@ -22,7 +22,7 @@ Este guia descreve como validar que a fatia funcional principal (User Story 1 de
 
 1. Aguardar (ou usar um ambiente de teste com cadência acelerada) até um ativo entrar em `ASSET_ALERT_STARTED`.
 2. Autenticar como um jogador da equipe correspondente e abrir o console de firewall.
-3. Enviar `POST /runs/:runId/commands` com `type: FIREWALL_BLOCK`, `assetId` do host em alerta e `targetIp` correto, antes do prazo de 15 segundos.
+3. Enviar `POST /runs/:runId/commands` com `type: FIREWALL_BLOCK`, `assetId` do host em alerta e `targetIp` correto, antes do prazo de 10 segundos.
 4. **Esperado**: resposta `accepted: true`, `result: CONTAINED`, `pointsAwarded: 10`; evento `ASSET_ISOLATED` chega via WebSocket a todos os clientes da equipe; `GET /runs/:runId/assets/:assetId` mostra `connectivity: ISOLATED_FW`.
 5. Repetir o mesmo `commandId` com o mesmo payload — **esperado**: mesma resposta, sem pontuação adicional (verifica idempotência, FR-065).
 
@@ -40,7 +40,7 @@ Este guia descreve como validar que a fatia funcional principal (User Story 1 de
 ## Cenário 5 — Derrota por ERP (cobre FR-029, FR-031)
 
 1. Em uma rodada de teste separada, deixar os nove PCs de negócio diferentes do paciente zero serem todos criptografados (sem conter nenhum).
-2. **Esperado**: evento de alerta final no ativo `role: ERP`; se não contido em 15s, evento `RUN_ENDED` com `status: LOST_ERP`.
+2. **Esperado**: evento de alerta final no ativo `role: ERP`; se não contido em 10s, evento `RUN_ENDED` com `status: LOST_ERP`.
 
 ## Cenário 6 — Investigação e diagnóstico (cobre FR-042 a FR-051)
 
@@ -66,7 +66,7 @@ Este guia descreve como validar que a fatia funcional principal (User Story 1 de
 
 1. Com um alerta ativo em uma rodada de teste, encerrar abruptamente o processo do backend.
 2. Reiniciar o backend.
-3. **Esperado**: a sessão volta como pausada para recuperação, no último tempo de jogo persistido; o tempo de indisponibilidade não é descontado do prazo de 15 segundos daquele alerta; o facilitador precisa retomar explicitamente a sessão para todas as equipes.
+3. **Esperado**: a sessão volta como pausada para recuperação, no último tempo de jogo persistido; o tempo de indisponibilidade não é descontado do prazo de 10 segundos daquele alerta; o facilitador precisa retomar explicitamente a sessão para todas as equipes.
 
 ## Critérios de saída do quickstart
 

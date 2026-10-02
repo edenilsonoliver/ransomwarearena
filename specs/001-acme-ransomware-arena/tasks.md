@@ -104,7 +104,7 @@ Conforme `plan.md` (Web application / monólito modular):
 
 ## Phase 3: User Story 1 - Rodada jogável completa: conter, vencer ou perder (Priority: P1) 🎯 MVP
 
-**Goal**: Facilitador cria sessão com 2+ equipes; jogadores contêm alertas de criptografia (firewall ou NIC) dentro de 15s; condições terminais (vitória por proteção, derrota por ERP, timeout) funcionam corretamente; pontuação idempotente e sincronizada em tempo real entre os clientes da equipe.
+**Goal**: Facilitador cria sessão com 2+ equipes; jogadores contêm alertas de criptografia (firewall ou NIC) dentro de 10s; condições terminais (vitória por proteção, derrota por ERP, timeout) funcionam corretamente; pontuação idempotente e sincronizada em tempo real entre os clientes da equipe.
 
 **Independent Test**: Duas equipes de dois jogadores cada iniciam uma sessão; um alerta expira sem ação (host perdido); outro é contido por firewall e outro por NIC; os ativos restantes recebem o arquivo de proteção; a equipe recebe a vitória, os pontos corretos, e a outra equipe continua jogando de forma independente (ver Cenários 1–5 e 7 de `quickstart.md`).
 
@@ -132,7 +132,7 @@ Conforme `plan.md` (Web application / monólito modular):
 - [X] T052 [US1] Implementar handler de comando `CREATE_FILE` com validação de nome (case-insensitive, sem extensão, sem espaços nas extremidades, sem ponto final, sem separadores de caminho/`..`/caracteres de controle, máx. 64 caracteres, máx. 50 arquivos por ativo, idempotente por nome normalizado) em `apps/api/src/modules/workstations/create-file-handler.ts` (depende de T024, T030).
 - [X] T053 [US1] Implementar recomputação de condições terminais após cada mutação/evento temporal (aciona `WON_PROTECTION`, `LOST_ERP`, `TIMEOUT`) e congelamento de pontuação/eventos futuros ao atingir uma delas em `apps/api/src/modules/matches/terminal-resolver.ts` (depende de T027, T028).
 - [X] T054 [US1] Implementar projeção de pontuação (`score_events` → `match_teams.score`) com chaves de deduplicação (`run:asset:containment`, `run:protection-win`) em `apps/api/src/modules/matches/scoring-projection.ts` (depende de T016).
-- [X] T055 [US1] Implementar recuperação pós-falha (restaurar sessão como pausada no último tempo de jogo persistido consistente, sem descontar indisponibilidade do prazo de 15s) em `apps/api/src/modules/matches/recovery-service.ts` (depende de T028, T017).
+- [X] T055 [US1] Implementar recuperação pós-falha (restaurar sessão como pausada no último tempo de jogo persistido consistente, sem descontar indisponibilidade do prazo de 10s) em `apps/api/src/modules/matches/recovery-service.ts` (depende de T028, T017).
 - [X] T056 [US1] Implementar rotas HTTP `POST /matches`, `GET /matches`, `GET /matches/:id`, `POST /matches/:id/ready`, `POST /matches/:id/start`, `POST /matches/:id/pause`, `POST /matches/:id/resume`, `POST /matches/:id/cancel` em `apps/api/src/modules/matches/match-routes.ts` (depende de T046, T047).
 - [X] T057 [US1] Implementar rotas HTTP `GET /runs/:runId/snapshot`, `GET /runs/:runId/assets/:assetId`, `GET /runs/:runId/assets/:assetId/files`, `POST /runs/:runId/commands` em `apps/api/src/modules/workstations/run-routes.ts` (depende de T050, T051, T052, T033).
 - [X] T058 [P] [US1] Implementar UI do mapa do escritório com os 13 ativos clicáveis, popover de inspeção (hostname, IP, usuário fictício, situação) em `apps/web/src/features/map/OfficeMap.tsx` (FR-016, FR-018).

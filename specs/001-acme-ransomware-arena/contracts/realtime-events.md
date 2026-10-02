@@ -22,6 +22,7 @@ WebSocket difunde apenas eventos já confirmados pelo servidor (commit-then-publ
 | `RUN_STARTED` | Início atômico da rodada da equipe | snapshot inicial resumido |
 | `ASSET_ALERT_STARTED` | Um ativo entra em janela de alerta | `assetId`, `deadlineGameMs` |
 | `ASSET_ISOLATED` | Contenção confirmada (firewall ou NIC) | `assetId`, `method`, `pointsAwarded` |
+| `ASSET_PROTECTION_REMOVED` | O agente malicioso desfez a contenção (firewall ou NIC) de um ativo sem marcador; ele voltou a ser alvo | `assetId`, `method` (`FIREWALL`/`NIC`) |
 | `ASSET_ENCRYPTED` | Prazo expirado sem contenção/proteção | `assetId` |
 | `FILE_CREATED` | Arquivo virtual criado com sucesso | `assetId`, `fileName` — **nunca** contém `isWinningFile` |
 | `LOGS_AVAILABLE` | Novos registros do SIEM disponíveis | contagem/intervalo — **nunca** transmite o gabarito |
@@ -29,13 +30,16 @@ WebSocket difunde apenas eventos já confirmados pelo servidor (commit-then-publ
 | `INVESTIGATION_UPDATED` | Rascunho de investigação alterado por um membro | `revision` |
 | `DIAGNOSIS_RESULT` | Resultado de uma tentativa de diagnóstico | somente entregue à própria equipe autora |
 | `RUN_ENDED` | Condição terminal atingida | `status` (`WON_PROTECTION`/`LOST_ERP`/`TIMEOUT`), `lostAssetsCount` |
-| `MATCH_PAUSED` / `MATCH_RESUMED` | Ação do facilitador | — |
+| `MATCH_PAUSED` / `MATCH_RESUMED` | O facilitador pausou/retomou a sessão (também gravado na recuperação após reinício do servidor, como `MATCH_PAUSED`). Enviado a cada rodada **ativa**, numerado e presente no replay; o HUD para/volta a contar na hora | — (o `gameTimeMs` do envelope é o tempo congelado/retomado) |
 | `CLOCK_SYNC` | Sincronização periódica de relógio | `gameTimeMs`, `serverTimeUtc` |
 | `PRESENCE_CHANGED` | Conexão/desconexão de colega de equipe | `userId`, `connected` |
 
 ## Regras de confidencialidade
 
 - `LOGS_AVAILABLE` informa apenas que existem novos registros — nunca antecipa conteúdo ou classificação de pista.
+- O snapshot **não** tem campo que classifique ativos como "protegidos" (entregaria o paciente zero no início e confirmaria cada chute de nome de arquivo). A listagem de arquivos de um host continua mostrando seus arquivos, inclusive o de proteção do paciente zero.
+- `ASSET_PROTECTION_REMOVED` só é emitido para ativos sem o marcador; a ausência do evento para um ativo contido não confirma o marcador (a contenção pode apenas não ter expirado ainda).
+- Uma conexão WebSocket é encerrada pelo servidor com o código `4401` assim que a sessão do usuário é revogada (novo login, logout, troca de senha) ou a conta é desativada; o cliente para de reconectar e volta ao login.
 - `FILE_CREATED` informa a operação e o ativo, nunca um campo indicando se aquele nome é a solução.
 - `DIAGNOSIS_RESULT` só é entregue no canal privado da equipe autora da tentativa.
 - Canais de placar (`leaderboard`) recarregam apenas classificação e estado — nunca logs ou gabarito de qualquer equipe.

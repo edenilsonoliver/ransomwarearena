@@ -56,7 +56,7 @@ Sessão competitiva vinculando duas ou mais equipes.
 |---|---|---|
 | id | UUID | PK |
 | title | string | — |
-| status | enum | `DRAFT` → `LOBBY` → `RUNNING` ↔ `PAUSED` → `FINISHED`; `CANCELLED` terminal administrativo |
+| status | enum | `DRAFT` → `LOBBY` → `RUNNING` ↔ `PAUSED` → `FINISHED`; `CANCELLED` terminal administrativo. A sessão vai a `FINISHED` automaticamente quando a ÚLTIMA rodada termina (o relógio para nesse instante) |
 | rules_version | string | versão do texto de regras exibido no modal |
 | scenario_version | string | versão dos templates de cenário usados |
 | config_json | JSON | perfil de dificuldade/cadência (ver Cadência de Rodada abaixo) |
@@ -171,14 +171,14 @@ Restrição: UNIQUE(asset_id) — uma regra por host.
 
 ### ScheduledEvent (`scheduled_events`)
 
-Evento futuro autoritativo do motor (início de alerta, criptografia, alerta final do ERP).
+Evento futuro autoritativo do motor (início de alerta, criptografia, alerta final do ERP, expiração de contenção).
 
 | Campo | Tipo | Regras |
 |---|---|---|
 | id | UUID | PK |
 | run_id | UUID | FK → match_teams |
 | due_game_ms | integer | prazo de disparo em tempo de jogo |
-| kind | enum | tipo de evento agendado |
+| kind | enum | `ALERT_START`, `ENCRYPT_DEADLINE`, `ERP_FINAL_ALERT`, `CONTAINMENT_EXPIRE`, `ROUND_TIMEOUT` |
 | asset_id | UUID nullable | FK → assets |
 | status | enum | pendente/processado/suprimido |
 | payload_json | JSON | dados adicionais do evento |
@@ -300,25 +300,31 @@ Valores default, iguais para todas as equipes de uma sessão (parametrizáveis p
 | Duração da rodada | 1.200.000 ms (20 minutos) |
 | Primeiro alerta | +45.000 ms após início |
 | Intervalo entre alertas | 75.000 ms |
-| Prazo de contenção por alerta | 15.000 ms |
-| Alertas simultâneos por equipe | 1 |
+| Prazo de contenção por alerta | 10.000 ms |
+| Tamanho máximo de uma onda de ataque | 3 ativos (`maxAttackWaveSize`; 1 = um por vez). O tamanho de cada onda é sorteado entre 1 e o máximo pela seed da equipe; dentro da onda, 10 a 250 ms entre um ativo e o seguinte |
+| Alertas simultâneos por equipe | Até 3 por onda; **sem limite total**: reataques de hosts cujo isolamento expirou (`CONTAINMENT_EXPIRE`) podem cair durante a janela de outro alerta (decisão de produto) |
 | Alerta final do ERP | +15.000 ms após criptografia do 9º PC vulnerável |
-| Prazo do ERP após alerta | 15.000 ms |
+| Prazo do ERP após alerta | 10.000 ms |
+| Duração de uma contenção (firewall/NIC) | sorteada entre 60.000 e 150.000 ms (`containmentTtlMinMs`/`containmentTtlMaxMs`; máximo 0 desliga a expiração) |
+| Intervalo até o reataque após a expiração | 20.000 ms (`reattackDelayMs`) |
 
 ## Máquina de estados de um Asset
 
 ```
-NORMAL (sem marcador) --[slot de ataque]--> ALERT (deadline = agora + 15s)
+NORMAL (sem marcador) --[slot de ataque]--> ALERT (deadline = agora + 10s)
 NORMAL (com marcador) --[slot de ataque]--> NORMAL (log de execução suprimida)
 ALERT --[bloqueio de firewall confirmado antes do prazo]--> NORMAL + ISOLATED_FW (+10, uma vez)
 ALERT --[placa desativada antes do prazo]--> NORMAL + NIC_DISABLED (+5, uma vez)
 ALERT --[arquivo válido criado antes do prazo]--> NORMAL (cancela deadline, sem pontos de isolamento)
 ALERT --[prazo atingido sem proteção/contenção]--> ENCRYPTED (somente resgate)
 NORMAL | ISOLATED_FW | NIC_DISABLED --[arquivo válido criado]--> preserva conectividade, satisfaz marcador
+NORMAL + ISOLATED_FW | NIC_DISABLED (sem marcador) --[CONTAINMENT_EXPIRE]--> NORMAL + CONNECTED, evento ASSET_PROTECTION_REMOVED, novo ataque em reattackDelayMs
+NORMAL + ISOLATED_FW | NIC_DISABLED (com marcador) --[CONTAINMENT_EXPIRE]--> inalterado (expiração suprimida; o marcador é permanente)
 ENCRYPTED --[qualquer comando de alteração]--> rejeitado; estado inalterado
+ENCRYPTED (evento) --> grava no SIEM o registro `MASS_FILE_RENAME` do host, com o horário real da criptografia (nunca pré-gerado)
 ```
 
-Cada `Asset` de negócio recebe no máximo uma janela de ataque por rodada; o `Asset` `role=ERP` só entra nessa máquina quando a condição de alerta final é disparada (ver FR-029). Os consoles de TI (`SECURITY_CONSOLE`, `SIEM_CONSOLE`) nunca transicionam para `ALERT` nem `ENCRYPTED`.
+Cada `Asset` de negócio recebe uma janela de ataque no plano inicial da rodada, e outra a cada vez que uma contenção (firewall/NIC) dele expira — só a proteção pelo marcador é definitiva. A pontuação de contenção continua sendo concedida uma única vez por ativo, mesmo que ele seja contido de novo; o `Asset` `role=ERP` só entra nessa máquina quando a condição de alerta final é disparada (ver FR-029). Os consoles de TI (`SECURITY_CONSOLE`, `SIEM_CONSOLE`) nunca transicionam para `ALERT` nem `ENCRYPTED`.
 
 ## Condições terminais de uma Run
 

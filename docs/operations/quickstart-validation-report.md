@@ -38,7 +38,7 @@ em que o processo esteve efetivamente `RUNNING` antes do kill (~8,6 segundos
 entre a captura do passo 2 e o kill do passo 3) — **não** inclui os 10
 segundos de downtime do passo 4. Isso confirma exatamente a garantia de
 FR-068/SC-011: a indisponibilidade do serviço não é descontada do relógio de
-jogo nem do prazo de 15 segundos de qualquer alerta pendente.
+jogo nem do prazo de 10 segundos de qualquer alerta pendente.
 
 7. Confirmado que a sessão permanece `PAUSED` até ação explícita:
    `GET /matches/:id` retornou `status: "PAUSED"` antes de qualquer chamada

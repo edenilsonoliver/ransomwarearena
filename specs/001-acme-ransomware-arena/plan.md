@@ -6,7 +6,7 @@
 
 ## Summary
 
-Aplicação web multiusuário e persistente de treinamento em resposta a incidentes de ransomware. Equipes competem em instâncias isoladas de um mesmo escritório fictício (10 PCs, 2 terminais de TI, 1 ERP), contendo alertas de criptografia simulada dentro de janelas de 15 segundos, investigando um SIEM sintético para diagnosticar paciente zero e vetor de ataque, e aplicando um marcador de proteção em todos os ativos de negócio para vencer. O servidor é a única autoridade de tempo, estado e pontuação; o cliente nunca decide resultado de jogo.
+Aplicação web multiusuário e persistente de treinamento em resposta a incidentes de ransomware. Equipes competem em instâncias isoladas de um mesmo escritório fictício (10 PCs, 2 terminais de TI, 1 ERP), contendo alertas de criptografia simulada dentro de janelas de 10 segundos, investigando um SIEM sintético para diagnosticar paciente zero e vetor de ataque, e aplicando um marcador de proteção em todos os ativos de negócio para vencer. O servidor é a única autoridade de tempo, estado e pontuação; o cliente nunca decide resultado de jogo.
 
 Abordagem técnica: monólito modular em TypeScript strict, com um motor de jogo determinístico e puro (sem I/O, sem relógio real, testável isoladamente) por trás de uma API HTTP para comandos e um canal WebSocket para difusão de eventos confirmados. Persistência em SQLite (WAL) com transações curtas. Frontend React/Vite consumindo apenas contratos públicos, sem acesso a segredos de cenário (gabarito, fila futura de eventos).
 
@@ -24,7 +24,7 @@ Abordagem técnica: monólito modular em TypeScript strict, com um motor de jogo
 
 **Project Type**: Aplicação web (frontend SPA + backend API/WebSocket) — monólito modular em processo único, sem microserviços, sem Redis, sem banco externo no MVP.
 
-**Performance Goals**: Ações confirmadas em até 500 ms (p95) sob capacidade-alvo de teste; transições visuais refletidas em até 1 segundo; latência de propagação de eventos de domínio a todos os clientes da equipe compatível com a janela de 15 segundos de contenção.
+**Performance Goals**: Ações confirmadas em até 500 ms (p95) sob capacidade-alvo de teste; transições visuais refletidas em até 1 segundo; latência de propagação de eventos de domínio a todos os clientes da equipe compatível com a janela de 10 segundos de contenção.
 
 **Constraints**: Servidor é autoridade única de tempo/estado/pontuação; motor de jogo deve ser puro e testável sem React/socket/relógio real; nenhum segredo de cenário (paciente zero, vetor, fila de eventos, gabarito) pode ser serializado para o cliente em qualquer DTO, mensagem de socket, erro ou source map; toda mutação é idempotente via `commandId` único; SQLite tem um único escritor por vez — transações devem ser curtas e sem I/O de rede dentro delas.
 

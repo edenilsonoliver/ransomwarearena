@@ -79,5 +79,5 @@ Nenhum item do Technical Context ficou marcado como `NEEDS CLARIFICATION` — o 
 ## Resumo de riscos técnicos a validar durante implementação
 
 1. **Capacidade sob WAL**: validar com teste de carga que 60 conexões simultâneas com a granularidade de transação proposta atende à meta de 500 ms p95.
-2. **Granularidade do scheduler**: 200 ms de polling deve ser suficiente para não atrasar perceptivelmente a expiração de um prazo de 15 segundos, mas precisa ser medido, não assumido.
+2. **Granularidade do scheduler**: 200 ms de polling deve ser suficiente para não atrasar perceptivelmente a expiração de um prazo de 10 segundos, mas precisa ser medido, não assumido.
 3. **Isolamento de tipos privados**: garantir por convenção de projeto (e idealmente por lint/build) que `packages/contracts` nunca importe ou reexporte tipos de `apps/api/src/scenarios` (gabarito).

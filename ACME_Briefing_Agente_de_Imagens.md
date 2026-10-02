@@ -16,7 +16,7 @@ O agente de desenvolvimento recebe posteriormente o pacote de imagens, o invent�
 
 ## 2. Contexto suficiente para desenhar
 
-ACME é uma empresa fictícia em um exercício de resposta a incidentes. Os jogadores inspecionam computadores, consultam um SIEM e utilizam um firewall simulado. Máquinas ameaçadas exibem um alerta com 15 segundos para resposta; máquinas perdidas mostram uma tela de resgate fictícia.
+ACME é uma empresa fictícia em um exercício de resposta a incidentes. Os jogadores inspecionam computadores, consultam um SIEM e utilizam um firewall simulado. Máquinas ameaçadas exibem um alerta com 10 segundos para resposta; máquinas perdidas mostram uma tela de resgate fictícia.
 
 O mapa contém exatamente:
 
@@ -248,7 +248,7 @@ Pranchas podem usar rótulos de apresentação aplicados separadamente, se houve
 | Situação | Imagem-base | Complemento criado pelo app |
 |---|---|---|
 | PC normal | `pc_normal.png` | Hostname e área clicável |
-| PC em alerta | `pc_alert.png` | Contorno pulsante, ícone e contador de 15 s |
+| PC em alerta | `pc_alert.png` | Contorno pulsante, ícone e contador de 10 s |
 | PC isolado pelo firewall | `pc_normal.png` | `icon_shield.png` + rótulo |
 | Placa desativada | `pc_normal.png` | `icon_cable_off.png` + rótulo |
 | PC criptografado | `pc_encrypted.png` | Rótulo; clique abre tela de resgate |

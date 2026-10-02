@@ -35,7 +35,7 @@ O uso de `RAFUA` é uma convenção fictícia deste jogo. Não apresentar esse n
 | RG-02 | Criar sessões competitivas com duas ou mais equipes. |
 | RG-03 | Cada escritório contém 3 PCs do financeiro, 2 da contabilidade, 4 do RH e 1 da secretaria. |
 | RG-04 | Sala de TI separada com terminal do analista de segurança, que abre o firewall, e terminal do SIEM. |
-| RG-05 | Computadores iniciam sem criptografia aparente. Um alerta visual indica uma tentativa que será concluída em 15 segundos se não houver proteção ou contenção. |
+| RG-05 | Computadores iniciam sem criptografia aparente. Um alerta visual indica uma tentativa que será concluída em 10 segundos se não houver proteção ou contenção. |
 | RG-06 | Isolamento só é permitido enquanto o computador está piscando. Firewall: 10 pontos; desativação de placa de rede: 5 pontos. |
 | RG-07 | Um PC sorteado é o paciente zero: foi utilizado pelo atacante para distribuir o malware, mas não é criptografado porque contém `RAFUA`, sem extensão. |
 | RG-08 | Descobrir o mecanismo e criar o arquivo nos computadores ainda saudáveis encerra a rodada da equipe com vitória e concede 500 pontos. |
@@ -121,7 +121,7 @@ Papéis de “investigador”, “operador do firewall” e “coordenador” po
 
 Conta: nome de exibição, login único normalizado, hash de senha, papel, ativo/inativo e datas de criação/alteração. Login ignora caixa e espaços nas extremidades. Não exigir CPF, telefone ou e-mail.
 
-Equipe: nome único, cor/ícone, membros e estado ativo. Usuário pode integrar equipes em momentos diferentes, mas só pode representar **uma equipe por sessão**. Congelar a composição em `match_participants` ao iniciar para preservar histórico. Alterações cadastrais posteriores não reescrevem a partida antiga.
+Equipe: nome único, cor/ícone, membros e estado ativo. Usuário pode integrar equipes em momentos diferentes, mas só pode representar **uma equipe por sessão** e **nunca integra duas equipes ativas ao mesmo tempo** (a tentativa é recusada; o histórico de participação é preservado). Congelar a composição em `match_participants` ao iniciar para preservar histórico. Alterações cadastrais posteriores não reescrevem a partida antiga.
 
 Administrador pode emitir senha temporária com troca obrigatória. Proibir exclusão física de usuário/equipe que rompa resultados: desativar e, quando necessário, anonimizar conforme política de retenção do organizador.
 
@@ -207,13 +207,14 @@ Perfil inicial balanceado, configurado antes da sessão e igual para todas as eq
 | Tempo de rodada | 1.200 segundos de jogo ativo |
 | Primeiro alerta | 45 segundos após o início |
 | Intervalo entre oportunidades de alerta | 75 segundos |
-| Prazo para conter cada alerta | 15 segundos exatos |
-| Alertas simultâneos | No máximo 1 por equipe no MVP |
+| Prazo para conter cada alerta | 10 segundos exatos |
+| Ataques em rajada (ondas) | O plano inicial agrupa os nove PCs em ondas de **1 a 3 ativos** que começam a ser criptografados **quase juntos, com milissegundos de diferença** (10 a 250 ms entre um e outro). O tamanho de cada onda é sorteado pela seed privada de cada equipe. Uma onda de N ativos ocupa N "casas" de 75 s, então o ritmo médio e a duração do plano não mudam |
+| Alertas simultâneos | Até 3 por onda; **sem limite total**: os reataques de hosts cujo isolamento expirou também podem sobrepor a janela de outros alertas (decisão de produto) |
 | Ordem dos nove PCs vulneráveis | Embaralhada por seed privada |
 | Alerta final do ERP | 15 segundos após a criptografia do nono PC vulnerável |
-| Prazo do ERP após começar a piscar | 15 segundos |
+| Prazo do ERP após começar a piscar | 10 segundos |
 
-Sem intervenção, os nove alertas começam nos tempos 45, 120, 195, 270, 345, 420, 495, 570 e 645 segundos. O nono PC é perdido em 660; o ERP alerta em 675 e é perdido em 690 segundos. A duração máxima continua 20 minutos, mas a equipe pode perder antes.
+Sem intervenção e sem ondas (`maxAttackWaveSize = 1`), os nove alertas começam nos tempos 45, 120, 195, 270, 345, 420, 495, 570 e 645 segundos. Com ondas, os mesmos nove PCs são atacados em rajadas (por exemplo, três ativos em 45 s, um em 270 s, dois em 345 s…), sempre dentro dessas casas de 75 s. O último PC é perdido 10 s depois do seu alerta; o ERP alerta 15 s depois disso e é perdido 10 s depois. A duração máxima continua 20 minutos, mas a equipe pode perder antes.
 
 Na criação da rodada, persistir a ordem dos nove PCs. A cada oportunidade, consumir exatamente uma posição dessa ordem. Se o host já tem o marcador válido, registrar a tentativa suprimida e não produzir alerta visível. Não antecipar o próximo slot para compensar, mantendo a cadência comparável entre equipes.
 
@@ -223,7 +224,7 @@ Paciente zero não entra nessa fila e não fica criptografado. O comprometimento
 
 | Origem | Evento válido | Resultado |
 |---|---|---|
-| Normal, conectado, sem marcador | Slot de ataque | `ALERT`, prazo `agora + 15s` |
+| Normal, conectado, sem marcador | Slot de ataque | `ALERT`, prazo `agora + 10s` |
 | Normal, com marcador | Slot de ataque | Permanece normal; log de execução suprimida |
 | Em alerta | Bloqueio de firewall confirmado antes do prazo | Normal + `ISOLATED_FW`; +10 uma vez |
 | Em alerta | Placa desativada antes do prazo | Normal + `NIC_DISABLED`; +5 uma vez |
@@ -238,7 +239,7 @@ Criar um arquivo comum é permitido em qualquer ativo de negócio não criptogra
 
 O ERP só entra na fila final se todos os PCs com ID diferente do paciente zero estiverem `ENCRYPTED`. TI não participa desse cálculo. Isolados e protegidos contam como PCs salvos.
 
-Se o ERP já tiver `RAFUA`, a tentativa é suprimida. Caso contrário ele pisca por 15 segundos e aceita as mesmas duas formas de isolamento ou criação do arquivo. Isolar o ERP também vale 10 ou 5 pontos, uma única vez. Se for salvo somente por isolamento, a rodada continua para investigação/proteção até o limite.
+Se o ERP já tiver `RAFUA`, a tentativa é suprimida. Caso contrário ele pisca por 10 segundos e aceita as mesmas duas formas de isolamento ou criação do arquivo. Isolar o ERP também vale 10 ou 5 pontos, uma única vez. Se for salvo somente por isolamento, a rodada continua para investigação/proteção até o limite.
 
 **Vitória por proteção:** todos os ativos de negócio não criptografados possuem o arquivo válido, e houve pelo menos uma criação válida feita pela equipe. A verificação considera PC em alerta como ainda não criptografado e considera isolados como saudáveis. O ERP está incluído; TI não está. Máquinas já criptografadas não precisam e não podem receber o arquivo.
 
@@ -270,7 +271,7 @@ Desktop de ativo não criptografado: barra com identidade do host; atalhos “Pl
 
 Exibir adaptador fictício `Ethernet ACME`, IP, máscara, gateway e estado. Botão “Desativar placa” só habilitado durante `ALERT`. Ao confirmar no servidor: som de sucesso, status isolado e +5. Fora de alerta, mostrar “O isolamento fica disponível durante um alerta ativo”.
 
-Não acrescentar caixa de confirmação que consuma os 15 segundos. O clique no botão explícito já é a confirmação. Não oferecer reativação no MVP.
+Não acrescentar caixa de confirmação que consuma os 10 segundos. O clique no botão explícito já é a confirmação. Não oferecer reativação no MVP.
 
 ### 7.3 Arquivos virtuais e RAFUA
 
@@ -282,7 +283,7 @@ Não acrescentar caixa de confirmação que consuma os 15 segundos. O clique no 
 - Criar o mesmo nome normalizado é idempotente. Não conceder pontos por arquivo individual.
 - A UI diz “Arquivo criado”, sem identificar automaticamente que aquele nome é a solução. O resultado global só aparece ao completar a condição de vitória.
 - Arquivo originalmente no paciente zero é visível no explorador dele. Não colocá-lo em um card destacado, autocomplete, dica inicial, nome de botão ou erro de validação.
-- Reavaliar o marcador em tentativa de ativação, na criação e no deadline. O modelo é propositalmente simplificado: nesta simulação a criação durante os 15 segundos ainda impede a criptografia.
+- Reavaliar o marcador em tentativa de ativação, na criação e no deadline. O modelo é propositalmente simplificado: nesta simulação a criação durante os 10 segundos ainda impede a criptografia.
 
 ### 7.4 Máquina perdida
 
@@ -292,7 +293,7 @@ Texto sugerido: “ACME // ARQUIVOS CRIPTOGRAFADOS. Esta máquina foi perdida ne
 
 ## 8. Firewall simulado
 
-Acessado clicando no terminal do analista de segurança. Todos da equipe podem abrir ao mesmo tempo. O fluxo deve exigir identificar e bloquear o host, mas caber confortavelmente na janela de 15 segundos.
+Acessado clicando no terminal do analista de segurança. Todos da equipe podem abrir ao mesmo tempo. O fluxo deve exigir identificar e bloquear o host, mas caber confortavelmente na janela de 10 segundos.
 
 Formulário “Nova regra”:
 
@@ -321,19 +322,21 @@ O modal abre automaticamente na primeira entrada no lobby de cada sessão, com v
 
 > Uma intrusão atingiu a ACME. Há atividade suspeita na rede, e seus arquivos correm risco. Sua equipe tem até 20 minutos para conter o ataque e investigar o que aconteceu.
 >
-> Quando uma máquina começar a piscar, vocês terão 15 segundos para agir. Depois disso, ela será criptografada e ficará indisponível.
+> Quando uma máquina começar a piscar, vocês terão 10 segundos para agir. Depois disso, ela será criptografada e ficará indisponível. Os ataques podem vir em rajadas: até 3 máquinas podem começar a piscar quase ao mesmo tempo, com apenas milissegundos de diferença, e cada uma tem os seus próprios 10 segundos. Dividam as tarefas e não percam tempo.
 >
 > Para conter uma máquina em alerta, criem e ativem uma regra de bloqueio no firewall, acessível na sala de TI, ou abram o computador e desativem sua placa de rede.
 >
-> Cada isolamento pelo firewall vale 10 pontos. Pela placa de rede, 5 pontos. A mesma máquina pontua uma única vez. O isolamento só fica disponível durante o alerta.
+> Cada isolamento pelo firewall vale 10 pontos. Pela placa de rede, 5 pontos. A mesma máquina pontua uma única vez, mesmo que seja isolada de novo. O isolamento só fica disponível durante o alerta.
 >
-> Usem o SIEM para correlacionar horários, usuários e eventos. Registrem no painel de investigação o paciente zero e a forma de entrada do ataque. Um diagnóstico correto vale 500 pontos adicionais.
+> Isolar não resolve de vez. Depois de um tempo sorteado, que muda a cada máquina e a cada isolamento, o agente malicioso desfaz o bloqueio: um aviso aparece na tela, a máquina volta a ficar suscetível e logo em seguida pode ser atacada de novo. Fiquem atentos aos avisos.
 >
-> Há uma fraqueza neste ataque que pode ser descoberta pela investigação. Aplicar a proteção correta a todos os PCs e ao ERP ainda não criptografados vale 500 pontos e encerra sua rodada com vitória. Máquinas isoladas também precisam dessa proteção.
+> Usem o SIEM para correlacionar horários, usuários e eventos. Registrem no painel de investigação o paciente zero e a forma de entrada do ataque. Vincular evidências ao diagnóstico é opcional. Um diagnóstico correto vale 500 pontos adicionais. A equipe tem 3 tentativas, com 60 segundos de espera depois de cada erro.
+>
+> Há uma fraqueza neste ataque que pode ser descoberta pela investigação. A proteção correta é definitiva: uma máquina protegida deixa de ser atacada, mesmo que o isolamento dela seja desfeito. Aplicar a proteção correta a todos os PCs e ao ERP ainda não criptografados vale 500 pontos. Máquinas isoladas também precisam dessa proteção. A rodada termina com vitória quando a proteção estiver completa E o diagnóstico do SIEM estiver correto; caso contrário, segue até o fim do tempo.
 >
 > O ERP é o último alvo. Sua criptografia encerra a rodada com derrota. Uma estação que parece normal pode conter pistas importantes; aparência não comprova ausência de comprometimento.
 >
-> Os integrantes compartilham ações e pontuação em tempo real. Dividam as tarefas. Enviem o diagnóstico antes de concluir a proteção final, pois o encerramento congela a pontuação.
+> Os integrantes compartilham ações e pontuação em tempo real. Dividam as tarefas. O encerramento da rodada congela a pontuação.
 >
 > A classificação da sessão será definida pelos pontos. O tempo começa quando o facilitador iniciar a partida. Vocês podem reabrir estas regras pelo botão “Ajuda”.
 
@@ -674,7 +677,7 @@ Atualizar contagem regressiva localmente entre sincronizações. Exibir “Recon
 - Ativar WAL, foreign keys e `busy_timeout` apropriado. Guardar SQLite e arquivos auxiliares em volume local persistente, não em filesystem de rede compartilhado [R4].
 - Um scheduler por processo examina deadlines persistidos a cada aproximadamente 200 ms. Também avançar deadlines ao processar comandos; polling não concede tempo extra.
 - Manter âncora monotônica no processo para avanço do relógio e checkpoint temporal a cada segundo e em toda transação de mutação. Não confiar em relógios dos jogadores.
-- Ao reiniciar após falha, carregar a sessão como **pausada para recuperação**, no último tempo de jogo persistido consistente. O período de indisponibilidade não consome os 15 segundos silenciosamente. Facilitador retoma todas as equipes; registrar o incidente operacional.
+- Ao reiniciar após falha, carregar a sessão como **pausada para recuperação**, no último tempo de jogo persistido consistente. O período de indisponibilidade não consome os 10 segundos silenciosamente. Facilitador retoma todas as equipes; registrar o incidente operacional.
 - Eventos e recibos confirmados antes da falha persistem. Os não confirmados podem ser reenviados com o mesmo ID. O checkpoint não pode retroceder para antes de uma ação já persistida.
 - Deploy planejado deve ocorrer fora de partidas ou após pausa global. Proibir duas instâncias do scheduler sobre o mesmo arquivo; falhar na inicialização se já houver instância proprietária.
 - Backup por mecanismo consistente do SQLite ou com parada controlada; não copiar somente o arquivo principal enquanto WAL está ativo. Testar restauração com banco, migrations e versão de cenário.
@@ -711,7 +714,7 @@ Coletar apenas identificação de jogador, login, associação à equipe e hist�
 | AC-04 | Ler regras antes de iniciar | Cronômetro não corre; após início todos compartilham base temporal. |
 | AC-05 | Abrir mapa | Exatamente 10 PCs, 2 terminais TI e 1 ERP com identidade correta. |
 | AC-06 | Forçar cenário de teste | Paciente zero possui marcador e não é criptografado; cenário permanece privado. |
-| AC-07 | Abrir primeiro alerta | Host pisca/indica alerta por 15 segundos; sem ação, torna-se criptografado. |
+| AC-07 | Abrir primeiro alerta | Host pisca/indica alerta por 10 segundos; sem ação, torna-se criptografado. |
 | AC-08 | Bloquear por firewall antes do prazo | Host salvo; regra ativa; +10 uma vez. |
 | AC-09 | Desativar NIC antes do prazo | Host salvo; +5 uma vez. |
 | AC-10 | Tentar isolar host normal, perdido ou da outra equipe | Ação rejeitada; zero pontos; estado íntegro. |
@@ -748,7 +751,7 @@ Coletar apenas identificação de jogador, login, associação à equipe e hist�
 3. **E2E:** pelo menos dois contextos de navegador na mesma equipe e um em equipe diferente; contenção simultânea, diagnóstico, vitória, perda do ERP e reconexão.
 4. **Cenários:** verificar os 30 arranjos paciente zero × vetor e propriedades invariantes em seeds adicionais, sem adivinhar respostas via frontend.
 5. **Carga:** capacidade-alvo de 60 conexões; medir latência de ação/propagação, escrita e jitter de deadline com relatório.
-6. **Visual/usabilidade:** renderizar as telas-chave e ensaiar o fluxo do firewall em 15 segundos. Se navegação inviabilizar a tarefa, corrigir a UI sem mudar silenciosamente o prazo.
+6. **Visual/usabilidade:** renderizar as telas-chave e ensaiar o fluxo do firewall em 10 segundos. Se navegação inviabilizar a tarefa, corrigir a UI sem mudar silenciosamente o prazo.
 
 ## 19. Plano para os agentes de implementação
 
@@ -782,7 +785,7 @@ A divisão descreve responsabilidades; os agentes podem trabalhar por etapas, se
 ### 19.3 Ordem de implementação
 
 1. Registrar decisões desta especificação e criar contratos públicos/privados separados.
-2. Implementar motor puro e testes dos limites de 15 segundos, proteção, ERP e pontos.
+2. Implementar motor puro e testes dos limites de 10 segundos, proteção, ERP e pontos.
 3. Criar persistência, auth, usuários, equipes e lobby.
 4. Implementar uma fatia completa com duas equipes: iniciar → alertar → conter → persistir → refletir nos navegadores.
 5. Adicionar arquivos virtuais e condição de proteção; depois ERP, timeout e ranking.
