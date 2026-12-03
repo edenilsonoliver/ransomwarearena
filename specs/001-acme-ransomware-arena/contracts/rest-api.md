@@ -36,7 +36,7 @@ Códigos de erro comuns: `400` entrada inválida, `401` sem sessão, `403` sem p
 | `POST /matches/:id/cancel` | Cancelar com motivo auditado; `CANCELLED` não entra no ranking. Facilitador atribuído ou admin |
 | `GET /matches/:id/leaderboard` | Pontuação/estado geral, sem gabarito nem dados de outra equipe. Mesma visibilidade de `GET /matches/:id` |
 | `GET /matches/:id/results` | Resultado final e debriefing — só após encerramento global |
-| `GET /admin/matches/:id/monitor` | Acompanhamento privado do facilitador |
+| `GET /admin/matches/:id/monitor` | Acompanhamento privado do facilitador. Cada rodada traz `endedAtGameMs` (tempo de jogo do fim, `null` em andamento): o modo telão usa esse campo para destacar a equipe que concluiu o desafio antes do tempo |
 
 ## Rodadas (Runs) — escopo da própria equipe do usuário autenticado
 

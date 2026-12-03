@@ -66,7 +66,7 @@ export function registerFacilitatorMonitorRoutes(
       deps.handle.db
         .prepare(
           `SELECT mt.id AS runId, mt.team_name_snapshot AS teamName, mt.status, mt.score,
-                  t.color AS teamColor
+                  mt.ended_at_game_ms AS endedAtGameMs, t.color AS teamColor
              FROM match_teams mt
              LEFT JOIN teams t ON t.id = mt.team_id
             WHERE mt.match_id = ?
@@ -77,6 +77,7 @@ export function registerFacilitatorMonitorRoutes(
         teamName: string;
         status: RunStatus;
         score: number;
+        endedAtGameMs: number | null;
         teamColor: string | null;
       }[]
     ).map((run) => {
@@ -133,6 +134,9 @@ export function registerFacilitatorMonitorRoutes(
           assetsSummary,
           erpEncrypted,
           diagnosisSolved,
+          // Tempo de jogo em que a rodada terminou (null enquanto esta em
+          // andamento): o modo telao usa para destacar quem concluiu antes.
+          endedAtGameMs: run.endedAtGameMs,
           participants: participants.map((p) => ({
             userId: p.userId,
             displayName: p.displayName,

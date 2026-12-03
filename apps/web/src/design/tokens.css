@@ -454,3 +454,68 @@ textarea {
 :root[data-reduced-motion='true'] .acme-toast {
   animation: none;
 }
+
+/*
+ * Modo telao: destaque da equipe que concluiu o desafio antes do tempo. Texto
+ * grande e contraste alto para ler a distancia; o contorno verde pulsa. Na
+ * reducao de movimento (FR-060) a pulsacao some, mas o contorno e a faixa
+ * continuam, entao o significado e o mesmo.
+ */
+.acme-presentation-finished {
+  outline: 0.6vh solid var(--acme-success);
+  outline-offset: 0.4vh;
+  filter: drop-shadow(0 0 1.6vh var(--acme-success));
+  animation: acme-finish-glow 1.4s ease-in-out infinite;
+}
+
+.acme-finish-banner {
+  text-align: center;
+  font-family: var(--acme-font-pixel);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.acme-finish-banner--completed {
+  padding: 1vh 1vw;
+  background: var(--acme-success);
+  color: var(--acme-bezel-shadow);
+  border-radius: var(--acme-radius);
+}
+
+.acme-finish-banner__title {
+  font-size: 3.4vh;
+  line-height: 1.1;
+}
+
+.acme-finish-banner__detail {
+  font-size: 2.2vh;
+  margin-top: 0.4vh;
+}
+
+.acme-finish-banner--eliminated {
+  padding: 0.6vh 1vw;
+  border: 2px solid var(--acme-danger);
+  color: var(--acme-danger);
+  font-size: 1.8vh;
+  border-radius: var(--acme-radius);
+}
+
+@keyframes acme-finish-glow {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 0.8vh var(--acme-success));
+  }
+  50% {
+    filter: drop-shadow(0 0 2.6vh var(--acme-success));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .acme-presentation-finished {
+    animation: none;
+  }
+}
+
+:root[data-reduced-motion='true'] .acme-presentation-finished {
+  animation: none;
+}

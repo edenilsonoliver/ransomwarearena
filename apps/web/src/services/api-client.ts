@@ -89,6 +89,8 @@ export interface MonitorView {
     erpEncrypted: boolean;
     /** Diagnostico do SIEM (paciente zero + vetor) ja acertado pela equipe. */
     diagnosisSolved: boolean;
+    /** Tempo de jogo (ms) em que a rodada terminou; null enquanto em andamento. */
+    endedAtGameMs: number | null;
     participants: MonitorParticipant[];
   }[];
   lobby: { teamId: string; teamName: string; members: MonitorParticipant[] }[];

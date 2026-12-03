@@ -231,6 +231,7 @@ export const RESPONSE_FIELD_ALLOWLIST = Object.freeze({
       'assetsSummary',
       'erpEncrypted',
       'diagnosisSolved',
+      'endedAtGameMs',
       'participants',
     ],
   }),

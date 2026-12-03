@@ -10,6 +10,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { apiClient, type AdminTeam, type MonitorView, type ScenarioTruth } from '../../services/api-client.js';
 import { HackerSkullSprite } from '../../design/sprites/HackerSkullSprite.js';
+import {
+  computeFinishMarks,
+  formatFinishTime,
+  placeLabel,
+  type FinishMark,
+} from './presentation-highlight.js';
 
 const VECTOR_LABEL: Record<string, string> = {
   PHISHING: 'Phishing (e-mail)',
@@ -346,6 +352,10 @@ function bestGrid(count: number): { columns: number; rows: number } {
  * Layout: a tela e dividida em uma grade que acomoda exatamente o numero de
  * equipes (2 equipes -> tela ao meio, 3 -> tres partes, 4 -> quatro partes,
  * etc.), cada uma com seu simbolo (caveira com capuz) na cor da equipe.
+ *
+ * Equipe que termina o desafio antes do tempo ganha destaque no proprio painel
+ * (faixa "DESAFIO CONCLUIDO" com o tempo e a ordem de chegada); quem perde o
+ * ERP ganha apenas uma faixa discreta. Ver `presentation-highlight.ts`.
  */
 function PresentationView({
   monitor,
@@ -358,6 +368,7 @@ function PresentationView({
   // lugar a cada atualizacao; quem quiser ranking le o numero de pontos).
   const teams = [...monitor.runs].sort((a, b) => a.teamName.localeCompare(b.teamName));
   const { columns, rows } = bestGrid(teams.length);
+  const finishMarks = computeFinishMarks(monitor.runs);
 
   return (
     <div
@@ -393,7 +404,7 @@ function PresentationView({
         }}
       >
         {teams.map((r) => (
-          <TeamPanel key={r.runId} run={r} />
+          <TeamPanel key={r.runId} run={r} finish={finishMarks.get(r.runId) ?? null} />
         ))}
         {teams.length === 0 && <p style={{ fontSize: '3vh' }}>Nenhuma equipe nesta sessao.</p>}
       </div>
@@ -401,15 +412,23 @@ function PresentationView({
   );
 }
 
-function TeamPanel({ run }: { run: MonitorView['runs'][number] }): JSX.Element {
+function TeamPanel({
+  run,
+  finish,
+}: {
+  run: MonitorView['runs'][number];
+  finish: FinishMark | null;
+}): JSX.Element {
   const lost = run.status === 'LOST_ERP' || run.erpEncrypted;
+  const completed = finish?.kind === 'COMPLETED';
   return (
     <div
-      className="acme-crt-frame"
+      className={completed ? 'acme-crt-frame acme-presentation-finished' : 'acme-crt-frame'}
       data-testid={`presentation-team-${run.runId}`}
+      data-finish={finish?.kind ?? 'NONE'}
       style={{
         display: 'grid',
-        gridTemplateRows: 'auto 1fr auto',
+        gridTemplateRows: finish ? 'auto auto 1fr auto' : 'auto 1fr auto',
         gap: '1vh',
         padding: '1.5vh 1.5vw',
         minHeight: 0,
@@ -432,6 +451,8 @@ function TeamPanel({ run }: { run: MonitorView['runs'][number] }): JSX.Element {
           {run.teamName}
         </span>
       </header>
+
+      {finish && <FinishBanner run={run} finish={finish} />}
 
       <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: '0.8vh' }}>
         <div style={{ fontSize: '6vh', fontWeight: 700, textShadow: `0 0 10px ${run.teamColor}` }}>
@@ -465,6 +486,45 @@ function TeamPanel({ run }: { run: MonitorView['runs'][number] }): JSX.Element {
         />
         <StatBadge label="Ativos no total" value={String(run.assetsSummary.total)} />
       </footer>
+    </div>
+  );
+}
+
+/**
+ * Faixa de fim de rodada. Concluir o desafio e o destaque principal da tela
+ * (texto grande, contraste alto, pulsa); perder o ERP e so um aviso discreto.
+ * O significado esta sempre no texto, nunca so na cor.
+ */
+function FinishBanner({
+  run,
+  finish,
+}: {
+  run: MonitorView['runs'][number];
+  finish: FinishMark;
+}): JSX.Element {
+  const time = formatFinishTime(finish.atGameMs);
+  if (finish.kind === 'ELIMINATED') {
+    return (
+      <div
+        role="status"
+        className="acme-finish-banner acme-finish-banner--eliminated"
+        data-testid={`presentation-finish-${run.runId}`}
+      >
+        ENCERROU · ERP CRIPTOGRAFADO · {time}
+      </div>
+    );
+  }
+  return (
+    <div
+      role="status"
+      className="acme-finish-banner acme-finish-banner--completed"
+      data-testid={`presentation-finish-${run.runId}`}
+    >
+      <div className="acme-finish-banner__title">DESAFIO CONCLUIDO</div>
+      <div className="acme-finish-banner__detail">
+        em {time}
+        {finish.place !== null && ` · ${placeLabel(finish.place)}`}
+      </div>
     </div>
   );
 }
