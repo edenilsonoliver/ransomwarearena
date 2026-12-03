@@ -3,6 +3,17 @@
 Exercício de mesa (*tabletop*) multiusuário para treinar resposta a incidentes de ransomware. Equipes competem, cada uma no seu próprio escritório virtual da empresa fictícia ACME, para conter ataques, investigar logs e descobrir como interromper o ransomware antes que o servidor ERP seja criptografado.
 
 Estética pixel art dos anos 1980, rodadas de até 20 minutos e placar compartilhado entre as equipes.
+> Tela de Login
+<img width="1356" height="633" alt="image" src="https://github.com/user-attachments/assets/227c75d5-5910-454c-af1d-81944963d947" />
+
+> Tela do jogo
+<img width="1468" height="713" alt="image" src="https://github.com/user-attachments/assets/6c5a762f-37b0-45cc-9eb0-276a9b076a2e" />
+
+> Host marcado me amarelo indicando que o ataque começou e a equipe tem 10 segundos para agir
+> <img width="1464" height="702" alt="image" src="https://github.com/user-attachments/assets/2824a3d4-6873-4cc4-b804-a15fa00fcfee" />
+
+> Host marcado em vermelho indicando que foi contaminado por ransomware
+<img width="1469" height="710" alt="image" src="https://github.com/user-attachments/assets/9c435786-7027-4183-910c-db0caa64c651" />
 
 > **Tudo é simulado.** Não há malware real, criptografia real, execução de comandos na máquina do participante nem integração com firewall ou rede de verdade. Todas as ações alteram apenas o estado do simulador.
 
