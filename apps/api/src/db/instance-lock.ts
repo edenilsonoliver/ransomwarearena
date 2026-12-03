@@ -58,7 +58,11 @@ export function acquireInstanceLock(dbPath: string): InstanceLock {
   if (existsSync(lockPath)) {
     const raw = readFileSync(lockPath, 'utf8').trim();
     const pid = Number.parseInt(raw, 10);
-    if (Number.isFinite(pid) && processIsAlive(pid)) {
+    // Se o lock aponta para o NOSSO pid mas nao esta em heldByThisProcess, ele e
+    // orfao: um processo anterior com o mesmo pid morreu sem liberar. Isso e o
+    // caso normal em containers, onde o servico sempre roda como pid 1 e o lock
+    // persiste no volume entre execucoes (SIGKILL, OOM, Docker Desktop fechado).
+    if (Number.isFinite(pid) && pid !== process.pid && processIsAlive(pid)) {
       throw new InstanceLockError(
         `Outra instancia (pid ${pid}) ja e proprietaria de ${dbPath}. ` +
           'Apenas um processo pode executar o scheduler autoritativo.',

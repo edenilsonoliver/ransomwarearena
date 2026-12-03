@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -94,5 +94,14 @@ describe('migrations e conexao SQLite (T017/T018)', () => {
     // Apos liberar, uma nova instancia consegue adquirir.
     const second = acquireInstanceLock(dbPath);
     second.release();
+  });
+
+  it('assume lock orfao com o proprio pid (container reiniciado como pid 1)', () => {
+    const dbPath = join(dir, 'stale.sqlite');
+    // Simula o lock deixado no volume por uma execucao anterior que morreu sem
+    // liberar e que tinha o mesmo pid que o processo atual.
+    writeFileSync(`${dbPath}.lock`, String(process.pid), 'utf8');
+    const lock = acquireInstanceLock(dbPath);
+    lock.release();
   });
 });

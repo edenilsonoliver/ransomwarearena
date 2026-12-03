@@ -23,6 +23,11 @@ ENV NODE_ENV=production \
     ACME_WEB_DIST=/app/apps/web/dist \
     PORT=3000
 COPY --from=build /app/node_modules ./node_modules
+# node_modules/@acme/contracts e um link do workspace para ../../packages/contracts:
+# sem esta pasta a API cai ao iniciar (ERR_MODULE_NOT_FOUND '@acme/contracts').
+COPY --from=build /app/packages/contracts/package.json ./packages/contracts/package.json
+COPY --from=build /app/packages/contracts/dist ./packages/contracts/dist
+COPY --from=build /app/apps/api/package.json ./apps/api/package.json
 COPY --from=build /app/apps/api/dist ./apps/api/dist
 COPY --from=build /app/apps/web/dist ./apps/web/dist
 COPY --from=build /app/db ./db
