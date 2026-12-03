@@ -21,10 +21,13 @@ Estética pixel art dos anos 1980, rodadas de até 20 minutos e placar compartil
 
 - Cada equipe recebe um escritório com 10 PCs (financeiro, contabilidade, RH, secretaria), um servidor ERP e uma sala de TI com firewall e SIEM.
 - Máquinas ameaçadas começam a piscar: a equipe tem **10 segundos** para isolá-las, pelo firewall (10 pontos) ou desligando a placa de rede (5 pontos). Sem resposta, a máquina é criptografada.
-- Pelos logs do SIEM, a equipe investiga qual foi o **paciente zero** e o **vetor de entrada** (phishing, pendrive contaminado ou software pirata).
-- Existe uma forma de impedir a criptografia. A equipe que descobrir e aplicar a proteção em todas as máquinas saudáveis vence a rodada.
+- O isolamento expira depois de um tempo e a máquina pode ser atacada de novo: conter ganha tempo, mas não resolve.
+- Pelos logs do SIEM, a equipe investiga qual foi o **paciente zero** e o **vetor de entrada** (phishing, pendrive contaminado ou software pirata). Diagnóstico correto vale 500 pontos.
+- Existe uma fraqueza no ataque. Aplicar a proteção em todas as máquinas ainda não criptografadas vale 500 pontos. A equipe vence quando a proteção estiver completa **e** o diagnóstico estiver correto.
 - Se todas as máquinas de negócio caírem, o ERP vira o alvo. Se ele for criptografado, a equipe perde.
 - Um facilitador cria as equipes e as sessões e acompanha tudo por um painel de monitoramento.
+
+As regras completas, sem spoilers e prontas para entregar aos jogadores, estão em [COMO_JOGAR.md](COMO_JOGAR.md).
 
 > **Aviso de spoiler:** este repositório contém o gabarito do jogo, no código e na documentação (`ACME_Ransomware_Arena_Especificacao.md`, `specs/`, `apps/api/src/scenarios/` e `tests/`). Se você vai jogar, não leia. Se vai facilitar, não compartilhe o repositório com os participantes antes da partida.
 
